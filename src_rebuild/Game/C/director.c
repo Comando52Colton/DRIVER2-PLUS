@@ -679,6 +679,20 @@ void CameraBar(int CameraCnt)
 	
 				break;
 			}
+			case 3:
+			{
+				red = 255;
+				green = 255;
+				blue = 255;
+			}
+			break;
+			case 4:
+			{
+				red = 255;
+				green = 70;
+				blue = 255;
+			}
+			break;
 			case 5:
 			{
 				red = 255;
@@ -2189,7 +2203,7 @@ int InvalidCamera(int car_num)
 	// check if camera is not too far
 	if (cameraview != 2)
 	{
-		if (Long2DDistance(MainPlayer.spoolXZ, &MainPlayer.cameraPos) > 20000)
+		if (Long2DDistance(MainPlayer.spoolXZ, &MainPlayer.cameraPos) > 40000) // Originally 20000 but I feel this is too close. Also was making cutscenes a pain to make.
 		{
 			if (MainPlayer.playerType == PLAYER_TYPE_PEDESTRIAN)
 				MainPlayer.cameraCarId = -1;

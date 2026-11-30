@@ -440,11 +440,11 @@ void LoadGameLevel(void)
 #if USE_PC_FILESYSTEM
 	extern int gContentOverride;
 
-	if (gContentOverride)
-	{
+	//if (gContentOverride)
+	//{
 		// [A] override textures
 		LoadPermanentTPagesFromTIM();
-	}
+	//}
 #endif
 	
 	ReportMode(1);
@@ -889,11 +889,14 @@ void StepSim(void)
 		}
 		else
 		{
-			if (copsAreInPursuit != 0 && residentCarModels[3] == 0 && gCurrentMissionNumber != 26)
-				requestRoadblock = 1;
-
 			if (roadblockCount != 0)
 				roadblockCount--;
+
+			if (copsAreInPursuit != 0 && residentCarModels[3] == 0)
+				requestRoadblock = 1;
+
+			if (gCurrentMissionNumber == 26 && TargetActive(&MissionTargets[0], 0))
+				requestRoadblock = 0;
 		}
 	}
 
@@ -1223,7 +1226,7 @@ void StepSim(void)
 
 	for (car = 0, i = 0; car < 4; car++)
 	{
-		if (stupid_logic[car] != -1 && SilenceThisCar(car) == 0)
+		if (stupid_logic[car] != -1 && SilenceThisCar(car) != -1)
 		{
 			CheckCarEffects(&car_data[stupid_logic[car]], i);
 			SwirlLeaves(&car_data[stupid_logic[car]]);
@@ -1259,6 +1262,12 @@ void StepSim(void)
 			StartSpooling();
 		}
 	}
+
+	if (gCurrentMissionNumber == 16 && CameraCnt == 1)
+		car_data[0].hd.where.t[1] = 60;
+
+	if (gCurrentMissionNumber == 38 && TargetComplete(&MissionTargets[0], 0))
+		car_data[1].totalDamage = 65535;
 }
 
 // [A] checks VSync if can time step
@@ -1708,6 +1717,7 @@ void PrintCommandLineArguments()
 		"  -players <count> : Set player count (1 or 2)\n"
 		"  -playercar <number>, -player2car <number> : set player wanted car\n"
 		"  -chase <number> : using specified chase number for mission\n"
+		"  -gametype <number> : sets the game type ID\n"
 		"  -mission <number> : starts specified mission\n"
 #endif // DEBUG_OPTIONS
 		"  -replay <filename.d2rp> : starts replay from file\n"
@@ -1905,7 +1915,9 @@ int redriver2_main(int argc, char** argv)
 	
 #ifndef PSX	
 	int commandLinePropsShown;
+	int gameTypeSelected;
 	commandLinePropsShown = 0;
+	gameTypeSelected = GAME_TAKEADRIVE;
 
 	for (int i = 1; i < argc; i++)
 	{
@@ -1982,6 +1994,10 @@ int redriver2_main(int argc, char** argv)
 			gChaseNumber = atoi(argv[i + 1]);
 			i++;
 		}
+		else if (!strcmp(argv[i], "-gametype"))
+		{
+			gameTypeSelected = atoi(argv[i + 1]);
+		}
 		else if (!strcmp(argv[i], "-mission"))
 		{
 			if (argc - i < 2)
@@ -1998,7 +2014,7 @@ int redriver2_main(int argc, char** argv)
 			gCurrentMissionNumber = atoi(argv[i + 1]);
 			i++;
 
-			GameType = GAME_TAKEADRIVE;
+			GameType = (GAMETYPE)gameTypeSelected;
 			SetState(STATE_GAMELAUNCH);
 		}
 #endif // _DEBUG_OPTIONS
@@ -2143,7 +2159,7 @@ void UpdatePlayerInformation(void)
 			if (gInvincibleCar != 0)
 			{
 				cp->totalDamage = 0;
-				ClearMem((char*)cp->ap.damage, sizeof(cp->ap.damage));
+				//ClearMem((char*)cp->ap.damage, sizeof(cp->ap.damage)); // [A] Allow for cosmetic damage when Invincibility is on
 			}
 
 			wheelsInWater = 0;

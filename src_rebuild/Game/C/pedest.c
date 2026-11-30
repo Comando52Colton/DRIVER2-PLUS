@@ -2668,7 +2668,7 @@ void ProcessTannerPad(LPPEDESTRIAN pPed, u_int pad, char PadSteer, char use_anal
 	if (pPed->type != PED_ACTION_SIT && !bStopTanner)
 		pPed->position.vy = mapheight[0];
 
-	// "Car Bomb" cutscene
+	/* "Car Bomb" cutscene
 	if (gInGameCutsceneActive && gCurrentMissionNumber == 23 &&
 		gInGameCutsceneID == 0 && CameraCnt == 459 && pPed->pedType != TANNER_MODEL &&
 		(!ActiveCheats.cheat12 || pPed->pedType != OTHER_MODEL))
@@ -2678,7 +2678,7 @@ void ProcessTannerPad(LPPEDESTRIAN pPed, u_int pad, char PadSteer, char use_anal
 
 		DestroyPedestrian(pPed);
 		return;
-	}
+	}*/
 
 	// do actions
 	if (tannerPad & TANNER_PAD_ACTION)
@@ -2774,7 +2774,7 @@ void ProcessTannerPad(LPPEDESTRIAN pPed, u_int pad, char PadSteer, char use_anal
 
 
 // [D] [T]
-int ActivatePlayerPedestrian(CAR_DATA* pCar, char* padId, int direction, LONGVECTOR4* position, PED_MODEL_TYPES playerType)
+int ActivatePlayerPedestrian(CAR_DATA* pCar, char* padId, int direction, int palette, LONGVECTOR4* position, PED_MODEL_TYPES playerType)
 {
 	int wbody;
 	int side;
@@ -2935,7 +2935,9 @@ int ActivatePlayerPedestrian(CAR_DATA* pCar, char* padId, int direction, LONGVEC
 
 		if (playerType == OTHER_SPRITE)
 		{
-			if (gCurrentMissionNumber == 9)
+			pedptr->pallet = palette;
+
+			/*if (gCurrentMissionNumber == 9)
 			{
 				pedptr->pallet = 68;
 			}
@@ -2945,7 +2947,7 @@ int ActivatePlayerPedestrian(CAR_DATA* pCar, char* padId, int direction, LONGVEC
 				int rnd2 = Random2(0);
 				
 				pedptr->pallet = rnd1 - rnd1 / 3 * 3 + (rnd2 - rnd2 / 3 * 3) * 16;
-			}
+			}*/
 		}
 	}
 	else
@@ -2970,11 +2972,16 @@ int ActivatePlayerPedestrian(CAR_DATA* pCar, char* padId, int direction, LONGVEC
 	bKillTanner = 0;
 	bKilled = 0;
 
-	if (gCurrentMissionNumber == 23 && playerType != TANNER_MODEL)
+	if (gCurrentMissionNumber == 21 && playerType == OTHER_SPRITE)
+	{
+		pedptr->doing_turn = -31;
+	}
+
+	/*if (gCurrentMissionNumber == 23 && playerType != TANNER_MODEL)
 	{
 		pedptr->doing_turn = 16;
 		pedptr->dir.vy = (pedptr->dir.vy - (tannerTurnMax + 16) * tannerTurnStep) + 294;
-	}
+	}*/
 
 	return 1;
 }

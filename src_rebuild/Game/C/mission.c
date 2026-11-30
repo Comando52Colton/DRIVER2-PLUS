@@ -36,9 +36,10 @@
 #include <SDL.h>
 #endif // PSX
 
-char* MissionName[37] =
+char* MissionName[46] =
 {
 	// Chicago
+	M_LTXT_ID(MTXT_MRedRiver),
 	M_LTXT_ID(MTXT_Surveillancetipoff),
 	M_LTXT_ID(MTXT_Chasethewitness),
 	M_LTXT_ID(MTXT_Trainpursuit),
@@ -46,11 +47,14 @@ char* MissionName[37] =
 	M_LTXT_ID(MTXT_Escapetothesafehouse),
 	M_LTXT_ID(MTXT_Chasetheintruder),
 	M_LTXT_ID(MTXT_Cainescompound),
+	M_LTXT_ID(MTXT_JonesRendezvous),
+	M_LTXT_ID(MTXT_Changeofplans),
 	M_LTXT_ID(MTXT_LeavingChicago),
 
 	// Havana
 	M_LTXT_ID(MTXT_Followupthelead),
 	M_LTXT_ID(MTXT_Hijackthetruck),
+	M_LTXT_ID(MTXT_TruckToTheLockUp),
 	M_LTXT_ID(MTXT_Stopthetruck),
 	M_LTXT_ID(MTXT_Findtheclue),
 	M_LTXT_ID(MTXT_Escapetoferry),
@@ -65,8 +69,10 @@ char* MissionName[37] =
 	M_LTXT_ID(MTXT_Beatthetrain),
 	M_LTXT_ID(MTXT_Carbomb),
 	M_LTXT_ID(MTXT_Carbombgetaway),
+	M_LTXT_ID(MTXT_ChauffertheWiseGuys),
 	M_LTXT_ID(MTXT_Bankjob),
 	M_LTXT_ID(MTXT_Stealtheambulance),
+	M_LTXT_ID(MTXT_DamageControl),
 	M_LTXT_ID(MTXT_StakeOut),
 	M_LTXT_ID(MTXT_Stealthekeys),
 	M_LTXT_ID(MTXT_C4deal),
@@ -78,10 +84,13 @@ char* MissionName[37] =
 	M_LTXT_ID(MTXT_Cainescash),
 	M_LTXT_ID(MTXT_SaveJones),
 	M_LTXT_ID(MTXT_Boatjump),
+	M_LTXT_ID(MTXT_LoseTheCops),
 	M_LTXT_ID(MTXT_Jonesintrouble),
 	M_LTXT_ID(MTXT_ChasetheGunMan),
+	M_LTXT_ID(MTXT_JonesToTheHospital),
 	M_LTXT_ID(MTXT_Lennyescaping),
 	M_LTXT_ID(MTXT_Lennygetscaught),
+	M_LTXT_ID(MTXT_EscapeRio),
 };
 
 int gCopDifficultyLevel = 1;
@@ -103,7 +112,7 @@ int gCurrentMissionNumber = 0;
 int maxPlayerCars = 1;
 int maxCivCars = 14;
 int maxParkedCars = 7;
-int maxCopCars = 4;
+int maxCopCars = 6;
 
 int gPlayerDamageFactor = 0;
 int requestStationaryCivCar = 0;
@@ -149,7 +158,7 @@ STOPCOPS gStopCops;
 MS_MISSION* MissionLoadAddress;
 MS_MISSION* MissionHeader;
 int residentCarModels[MAX_CAR_RESIDENT_MODELS];
-STREAM_SOURCE* PlayerStartInfo[8];
+STREAM_SOURCE* PlayerStartInfo[MAX_PLAYERS];
 int numPlayersToCreate = 0;
 int gStartOnFoot = 0;
 int gWeather = WEATHER_NONE;
@@ -241,7 +250,7 @@ void InitialiseMissionDefaults(void)
 	maxPlayerCars = 1;
 	maxCivCars = 14;
 	maxParkedCars = 7;
-	maxCopCars = 4;
+	maxCopCars = 6;
 
 	gPlayerDamageFactor = 4096;
 
@@ -588,7 +597,7 @@ void LoadMission(int missionnum)
 	gMinimumCops = MissionHeader->cops.min;
 	maxCopCars = MissionHeader->cops.max;
 
-	if (maxCopCars == 4)
+	if (maxCopCars == 4 && gCurrentMissionNumber != 46)
 	{
 		if (GameType == GAME_SURVIVAL) 
 		{
@@ -648,53 +657,56 @@ void LoadMission(int missionnum)
 	// load specific AI for mission
 	if (NewLevel) 
 	{
-		if (MissionHeader->route == 0)
-		{
+		//if (MissionHeader->route == 0)
+		//{
 			mallocptr += (missionSize + 3U & ~3);
 
 			if(LOAD_OVERLAY("PATH.BIN", _other_buffer2))
 				pathAILoaded = 1;
 
-			leadAILoaded = 0;
-		}
-		else 
-		{
-			rinfo = (ROUTE_INFO *)(MissionStrings + MissionHeader->route);
+			//leadAILoaded = 0;
+		//}
+		//else 
+		//{
+			if (MissionHeader->route != 0)
+			{
+				rinfo = (ROUTE_INFO*)(MissionStrings + MissionHeader->route);
 
-			// store route info
-			NumTempJunctions = rinfo->nJunctions;
-			memcpy((u_char*)Driver2TempJunctionsPtr, (u_char*)rinfo->data, NumTempJunctions << 2);
-			LeadValues = rinfo->parameters;
-			
-			mallocptr = MissionStrings + MissionHeader->route;
+				// store route info
+				NumTempJunctions = rinfo->nJunctions;
+				memcpy((u_char*)Driver2TempJunctionsPtr, (u_char*)rinfo->data, NumTempJunctions << 2);
+				LeadValues = rinfo->parameters;
 
-			if(LOAD_OVERLAY("LEAD.BIN", _other_buffer2))
-				leadAILoaded = 1;
+				mallocptr = MissionStrings + MissionHeader->route;
+
+				if (LOAD_OVERLAY("LEAD.BIN", _other_buffer2))
+					leadAILoaded = 1;
 
 #ifdef DEBUG
-			printInfo("---- LEAD VALUES ----\n");
-			printInfo("%d %d %d %d %d %d %d %d\n",
-				LeadValues.tEnd,
-				LeadValues.tAvelLimit,
-				LeadValues.tDist,
-				LeadValues.tDistMul,
-				LeadValues.tWidth,
-				LeadValues.tWidthMul,
-				LeadValues.tWidth80,
-				LeadValues.tWidth80Mul);
-			printInfo("%d %d %d %d %d %d %d %d\n",
-				LeadValues.hEnd,
-				LeadValues.dEnd,
-				LeadValues.hDist,
-				LeadValues.hDistMul,
-				LeadValues.hWidth,
-				LeadValues.hWidthMul,
-				LeadValues.hWidth80,
-				LeadValues.hWidth80Mul);
+				printInfo("---- LEAD VALUES ----\n");
+				printInfo("%d %d %d %d %d %d %d %d\n",
+					LeadValues.tEnd,
+					LeadValues.tAvelLimit,
+					LeadValues.tDist,
+					LeadValues.tDistMul,
+					LeadValues.tWidth,
+					LeadValues.tWidthMul,
+					LeadValues.tWidth80,
+					LeadValues.tWidth80Mul);
+				printInfo("%d %d %d %d %d %d %d %d\n",
+					LeadValues.hEnd,
+					LeadValues.dEnd,
+					LeadValues.hDist,
+					LeadValues.hDistMul,
+					LeadValues.hWidth,
+					LeadValues.hWidthMul,
+					LeadValues.hWidth80,
+					LeadValues.hWidth80Mul);
 #endif
-			pathAILoaded = 0;
-			CopsAllowed = 0;
-		}
+				//pathAILoaded = 0;
+				//CopsAllowed = 0;
+			//}
+			}
 	}
 
 	D_MALLOC_END();
@@ -710,25 +722,43 @@ void LoadMission(int missionnum)
 	PreProcessTargets();
 
 	// assign story mission title
-	if (gCurrentMissionNumber - 1U < 40)
-	{
-		int titleId = gCurrentMissionNumber;
+	int titleId = gCurrentMissionNumber;
 
-		if (titleId > 36)
-			titleId--;
+	if (gCurrentMissionNumber - 1U < 8)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId]);
 
-		if (titleId > 11)
-			titleId--;
-		
-		if (titleId > 7)
-			titleId--;
+	else if (gCurrentMissionNumber - 9U < 16)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId + 1]);
 
+	else if (gCurrentMissionNumber - 25U < 2)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId + 2]);
+
+	else if (gCurrentMissionNumber - 27U < 12)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId + 3]);
+
+	else if (gCurrentMissionNumber - 39U < 2)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId + 4]);
+
+	else if (gCurrentMissionNumber == 41)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 41]);
+
+	else if (gCurrentMissionNumber == 42)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 16]);
+
+	else if (gCurrentMissionNumber == 43)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 34]);
+
+	else if (gCurrentMissionNumber == 44)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 15]);
+
+	else if (gCurrentMissionNumber == 45)
+		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 3]);
+
+	else if (gCurrentMissionNumber == 46)
 		gMissionTitle = GET_MISSION_TXT(MissionName[titleId - 1]);
-	}
+
 	else
-	{
 		gMissionTitle = NULL;
-	}
 
 	SetupResidentModels();
 
@@ -740,7 +770,7 @@ void LoadMission(int missionnum)
 		// MISSION SCRIPT DUMP
 		u_int* script = MissionScript;
 
-		while (true)
+		while (script < MissionStrings)
 		{
 			u_int* value = script;
 
@@ -750,13 +780,10 @@ void LoadMission(int missionnum)
 
 			switch (*value & 0xff000000)
 			{
-				case 0x0:
-				case 0x2000000:
-				case 0xff000000:
-				{
-					//printInfo("MR: push %d\n", *value);
+				case 0x0:			// NOP
+				case 0x2000000:		// push variable
+				case 0xff000000:	// push param
 					break;
-				}
 				case 0x1000000:
 				{
 					printInfo("ADDR %.3d ", script - MissionScript);
@@ -811,12 +838,12 @@ void LoadMission(int missionnum)
 
 							break;
 						}
-						case 0x1000001:			// BranchIf
+						case 0x1000001:			// JumpIf
 						{
 							val1 = *--value;
 							val2 = *--value;
 
-							printWarning("MR command: BranchIf result != 0 TO %d\n", val1, val2);
+							printWarning("MR command: JumpIf %d != 0 TO %d\n", val2, val1);
 
 							break;
 						}
@@ -877,7 +904,7 @@ void LoadMission(int missionnum)
 						}
 						case 0x1001000:			// StopThread
 						{
-							printWarning("MR command: StopThread\n");
+							printWarning("MR command: StopThread\n\n");
 
 							break;
 						}
@@ -885,7 +912,7 @@ void LoadMission(int missionnum)
 						{
 							val1 = *--value;
 
-							printWarning("MR command: StartThreadForPlayer(%d)\n", (value - MissionScript) + val1 + 1);
+							printWarning("MR command: StartThreadForPlayer(%d)\n", (value - MissionScript) + val1 + 2);
 
 							break;
 						}
@@ -955,7 +982,7 @@ void LoadMission(int missionnum)
 							sprintf(opValue1, "%d", val1);
 							break;
 						}
-						case 0x2000000:
+						default:
 						{
 							// MRGetVariable
 							switch (val1)
@@ -975,10 +1002,10 @@ void LoadMission(int missionnum)
 								case 0x2000103:
 									sprintf(opValue1, "maxCopCars");
 									break;
+								default:
+									sprintf(opValue1, "result (%x)", val1);
 							}
 						}
-						default:
-							sprintf(opValue1, "result");
 					}
 
 					val2 = *--value;
@@ -992,7 +1019,7 @@ void LoadMission(int missionnum)
 							sprintf(opValue2, "%d", val2);
 							break;
 						}
-						case 0x2000000:
+						default:
 						{
 							// MRGetVariable
 							switch (val2)
@@ -1012,10 +1039,10 @@ void LoadMission(int missionnum)
 								case 0x2000103:
 									sprintf(opValue2, "maxCopCars");
 									break;
+								default:
+									sprintf(opValue2, "[RESULT]");
 							}
 						}
-						default:
-							sprintf(opValue2, "result");
 					}
 
 					value += 2;
@@ -1056,7 +1083,7 @@ void LoadMission(int missionnum)
 					if (*value == 0x4000020)
 					{
 						val1 = *--value;
-						printWarning("MR: function MRProcessTarget %d\n", val1);
+						printWarning("MR: call MRProcessTarget %d\n", val1);
 					}
 
 					
@@ -1256,6 +1283,50 @@ int TargetActive(MS_TARGET *target, int player)
 		flag = TARGET_FLAG_ACTIVE_ALLP;
 
 	return (target->s.target_flags & flag) == flag;
+}
+
+// [A] New function kindly provided by Soapy
+int TargetDistance(MS_TARGET* target, int playerId)
+{
+	VECTOR tv;
+	VECTOR pv;
+
+	setVector(&tv, 0, 0, 0);
+	copyVector(&pv, (VECTOR*)player[playerId].pos);
+
+	switch (target->type)
+	{
+		case Target_Point: // point target
+		{
+			if (target->s.target_flags & TARGET_FLAG_POINT_ON_BOAT)
+			{
+				tv.vx = target->s.point.boatOffsetX;
+				tv.vz = target->s.point.boatOffsetZ;
+				OffsetTarget(&tv);
+			}
+			else
+			{
+				tv.vx = target->s.point.posX;
+				tv.vz = target->s.point.posZ;
+			}
+			break;
+		}
+		case Target_Car: // car target
+		{
+			CAR_DATA* cp;
+			tv.vx = target->s.car.posX;
+			tv.vz = target->s.car.posZ;
+			break;
+		}
+		case Target_Event: // event target
+		{
+			if (target->s.target_flags & TARGET_FLAG_EVENT_TRIGGERED)
+			{
+				tv = **(VECTOR**)&target->s.event.eventPos;
+			}
+		}
+	}
+	return Long2DDistance(&tv, &pv);
 }
 
 // [D] [T]
@@ -1545,7 +1616,7 @@ int MRCommand(MR_THREAD *thread, u_int cmd)
 
 		return MRJump(thread, val1);
 	}
-	else if (cmd == 0x1000001)			// BranchIf
+	else if (cmd == 0x1000001)			// JumpIf
 	{
 		val1 = MRPop(thread);
 		val2 = MRPop(thread);
@@ -1572,6 +1643,9 @@ int MRCommand(MR_THREAD *thread, u_int cmd)
 		val1 = MRPop(thread);
 
 		MR_DebugWarn("MR %d command: SetPlayerFelony(%d)\n", thread - MissionThreads, val1);
+
+		if (car_data[MainPlayer.playerCarId].felonyRating > val1 || pedestrianFelony > val1)
+			return val1;
 
 		if (MainPlayer.playerCarId < 0)
 			pedestrianFelony = val1;
@@ -2265,38 +2339,85 @@ int MRProcessTarget(MR_THREAD *thread, MS_TARGET *target)
 						}
 						else
 						{
-							if (cp->totalDamage >= target->s.car.chasing.maxDamage)
+							if (gCurrentMissionNumber == 34)
 							{
-								if (NewLeadDelay != 1)
+								if (cp->totalDamage >= (target->s.car.chasing.maxDamage * 3) / 4)
 								{
-									if (target->s.car.flags & CARTARGET_FLAG_TO_BE_STOLEN)
+									if (target->s.car.flags & CARTARGET_FLAG_PED_ESCAPES)
 									{
-										DamageBar.position = target->s.car.chasing.maxDamage;
+										cp->controlFlags &= ~CONTROL_FLAG_WAS_PARKED;
 
-										cp->totalDamage = MaxPlayerDamage[0];
+										pos[0] = cp->hd.where.t[0];
+										pos[2] = cp->hd.where.t[2];
+										pos[1] = -cp->hd.where.t[1];
 
-										SetConfusedCar(slot);
-										SetCarToBeStolen(target, thread->player);
-
-										NewLeadDelay = 1;
-									}
-									else
-									{
-										ret = 0;
-
-										DamageBar.position = target->s.car.chasing.maxDamage;
-
-										cp->totalDamage = MaxPlayerDamage[0] - 1;
-										SetConfusedCar(slot);
-
-										NewLeadDelay = 1;
+										CreatePedAtLocation(&pos, 8);
 									}
 
-									break;
+									if (NewLeadDelay != 1)
+									{
+										if (target->s.car.flags & CARTARGET_FLAG_TO_BE_STOLEN)
+										{
+											//DamageBar.position = target->s.car.chasing.maxDamage;
+											//NewLeadDelay = 1;
+											DamageBar.active = 0;
+
+											cp->totalDamage = (MaxPlayerDamage[0] * 3) / 4;
+
+											SetConfusedCar(slot);
+											SetCarToBeStolen(target, thread->player);
+										}
+										else
+										{
+											ret = 0;
+
+											DamageBar.position = target->s.car.chasing.maxDamage;
+
+											cp->totalDamage = MaxPlayerDamage[0] - 1;
+											SetConfusedCar(slot);
+
+											NewLeadDelay = 1;
+										}
+
+										break;
+									}
+
+									ret = 1;
 								}
-
-								ret = 1;
 							}
+							else
+								if (cp->totalDamage >= target->s.car.chasing.maxDamage)
+								{
+									if (NewLeadDelay != 1)
+									{
+										if (target->s.car.flags & CARTARGET_FLAG_TO_BE_STOLEN)
+										{
+											DamageBar.position = target->s.car.chasing.maxDamage;
+
+											cp->totalDamage = MaxPlayerDamage[0];
+
+											SetConfusedCar(slot);
+											SetCarToBeStolen(target, thread->player);
+
+											NewLeadDelay = 1;
+										}
+										else
+										{
+											ret = 0;
+
+											DamageBar.position = target->s.car.chasing.maxDamage;
+
+											cp->totalDamage = MaxPlayerDamage[0] - 1;
+											SetConfusedCar(slot);
+
+											NewLeadDelay = 1;
+										}
+
+										break;
+									}
+
+									ret = 1;
+								}
 						}
 					}
 
@@ -2510,6 +2631,7 @@ int MRProcessTarget(MR_THREAD *thread, MS_TARGET *target)
 							{
 								gGotInStolenCar = 1;
 								cp->totalDamage = MaxPlayerDamage[0];
+								DamageBar.active = 0;
 							}
 
 							ret = 1;
@@ -2624,6 +2746,20 @@ int MRProcessTarget(MR_THREAD *thread, MS_TARGET *target)
 				gPlayerScore.items++;
 			else
 				gPlayerScore.P2items++;
+		}
+	}
+
+	if (gCurrentMissionNumber == 42) // [A] Chauffer the Wise Guys
+	{
+		if (TargetComplete(&MissionTargets[0], 0) || TargetComplete(&MissionTargets[1], 0))
+		{
+			if (car_data[MainPlayer.playerCarId].totalDamage > 5999) // GBA version failed around 60% damage taken.
+			{
+				message = MissionStrings + MissionHeader->msgCarWrecked;
+
+				SetPlayerMessage(thread->player, message, 2, 4);
+				SetMissionFailed(FAILED_MESSAGESET);
+			}
 		}
 	}
 

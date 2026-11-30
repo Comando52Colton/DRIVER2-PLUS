@@ -535,11 +535,8 @@ void SendTPage(void)
 			}
 
 #if USE_PC_FILESYSTEM
-			if(gContentOverride)
-			{
-				// [A] try override
-				LoadTPageFromTIMs(tpage2send);
-			}
+			// [A] try override
+			LoadTPageFromTIMs(tpage2send);
 #endif
 		}
 	}
@@ -1734,11 +1731,8 @@ void SpecClutsSpooled(void)
 		}
 
 #if USE_PC_FILESYSTEM
-		if (gContentOverride)
-		{
-			// [A] try override
-			LoadTPageFromTIMs(tpage);
-		}
+		// [A] try override
+		LoadTPageFromTIMs(tpage);
 #endif
 	}
 }
@@ -1908,41 +1902,38 @@ void CleanSpooled(void)
 		modelMemory = (int*)specmallocptr;
 
 #if USE_PC_FILESYSTEM
-		if (gContentOverride)
+		char* mem;
+
+		if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_CLEAN))
 		{
-			char* mem;
+			gCarCleanModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
+			model = GetCarModel(mem, (char**)&modelMemory, 1);
 
-			if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_CLEAN))
-			{
-				gCarCleanModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
-				model = GetCarModel(mem, (char**)&modelMemory, 1);
+			whichCP = baseSpecCP;
+			buildNewCarFromModel(SPECIAL_CAR_SLOT, 1, mem, model);
 
-				whichCP = baseSpecCP;
-				buildNewCarFromModel(SPECIAL_CAR_SLOT, 1, mem, model);
+			specBlocksToLoad = 0;
+			specialState = SpecSpool_CleanModel;
+		}
 
-				specBlocksToLoad = 0;
-				specialState = SpecSpool_CleanModel;
-			}
-
-			if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_DAMAGED))
-			{
-				gCarDamModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
-				model = GetCarModel(mem, (char**)&modelMemory, 0);
+		if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_DAMAGED))
+		{
+			gCarDamModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
+			model = GetCarModel(mem, (char**)&modelMemory, 0);
 				
-				specBlocksToLoad = 0;
-				specialState = SpecSpool_DamagedModel;
-			}
+			specBlocksToLoad = 0;
+			specialState = SpecSpool_DamagedModel;
+		}
 
-			if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_LOWDETAIL))
-			{
-				gCarLowModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
-				model = GetCarModel(mem, (char**)&modelMemory, 1);
+		if (mem = LoadCarModelFromFile((char*)modelMemory, residentCarModels[SPECIAL_CAR_SLOT], CAR_MODEL_LOWDETAIL))
+		{
+			gCarLowModelPtr[SPECIAL_CAR_SLOT] = (MODEL*)modelMemory;
+			model = GetCarModel(mem, (char**)&modelMemory, 1);
 
-				buildNewCarFromModel(SPECIAL_CAR_SLOT, 0, mem, model);
+			buildNewCarFromModel(SPECIAL_CAR_SLOT, 0, mem, model);
 
-				specBlocksToLoad = 0;
-				specialState = SpecSpool_LowModel;
-			}
+			specBlocksToLoad = 0;
+			specialState = SpecSpool_LowModel;
 		}
 #endif
 	}
@@ -2248,7 +2239,8 @@ void InitSpecSpool(void)
 		allowSpecSpooling = 0;
 	else if (
 		gCurrentMissionNumber == 7 || 		// Caine's Compound semi trucks
-		gCurrentMissionNumber - 39U < 2)	// Chopper uses special texture slot
+		gCurrentMissionNumber - 39U < 2 ||  // Chopper uses special texture slot
+		gCurrentMissionNumber == 46)	
 		allowSpecSpooling = 0;
 	else if (gCurrentMissionNumber == 24)	// Car bomb getaway is only exception
 		allowSpecSpooling = 1;

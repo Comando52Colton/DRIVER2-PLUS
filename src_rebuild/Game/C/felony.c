@@ -197,6 +197,9 @@ void NoteFelony(FELONY_DATA *pFelonyData, char type, short scale)
 				CopSay(5, 0);
 				break;
 			case 4:
+				if (gCurrentMissionNumber == 26 && TargetActive(&MissionTargets[0], 0))
+					return;
+
 				if ((rnd % 3) & 0xff != 0)
 					break;
 

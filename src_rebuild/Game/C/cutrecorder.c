@@ -346,8 +346,8 @@ void InitCutsceneRecorder(char* configFilename)
 	ini_sget(config, "settings", "subindex", "%d", &subindex);
 
 	// totally limited by streams
-	if (gCutsceneAsReplay_ReserveSlots > 8)
-		gCutsceneAsReplay_ReserveSlots = 8;
+	if (gCutsceneAsReplay_ReserveSlots > MAX_PLAYERS)
+		gCutsceneAsReplay_ReserveSlots = MAX_PLAYERS;
 
 	if (loadExistingCutscene)
 	{

@@ -1,7 +1,7 @@
 #ifndef DR2LOCALE_H
 #define DR2LOCALE_H
 
-#define MAX_LANGUAGE_TEXT 350
+#define MAX_LANGUAGE_TEXT 1000
 
 enum GameStrId
 {
@@ -138,6 +138,7 @@ enum MissionStrId
 	MTXT_RioDeJaneiro,
 
 	// main campaingn mission names
+	MTXT_MRedRiver,
 	MTXT_Surveillancetipoff,
 	MTXT_Chasethewitness,
 	MTXT_Trainpursuit,
@@ -145,9 +146,12 @@ enum MissionStrId
 	MTXT_Escapetothesafehouse,
 	MTXT_Chasetheintruder,
 	MTXT_Cainescompound,
+	MTXT_JonesRendezvous,
+	MTXT_Changeofplans,
 	MTXT_LeavingChicago,
 	MTXT_Followupthelead,
 	MTXT_Hijackthetruck,
+	MTXT_TruckToTheLockUp,
 	MTXT_Stopthetruck,
 	MTXT_Findtheclue,
 	MTXT_Escapetoferry,
@@ -160,8 +164,10 @@ enum MissionStrId
 	MTXT_Beatthetrain,
 	MTXT_Carbomb,
 	MTXT_Carbombgetaway,
+	MTXT_ChauffertheWiseGuys,
 	MTXT_Bankjob,
 	MTXT_Stealtheambulance,
+	MTXT_DamageControl,
 	MTXT_StakeOut,
 	MTXT_Stealthekeys,
 	MTXT_C4deal,
@@ -171,10 +177,14 @@ enum MissionStrId
 	MTXT_Cainescash,
 	MTXT_SaveJones,
 	MTXT_Boatjump,
+	MTXT_LoseTheCops,
 	MTXT_Jonesintrouble,
 	MTXT_ChasetheGunMan,
+	MTXT_JonesToTheHospital,
 	MTXT_Lennyescaping,
 	MTXT_Lennygetscaught,
+	MTXT_EscapeRio,
+
 
 	// Cutscene name ids
 	MTXT_RedRiver,
@@ -240,8 +250,8 @@ enum MissionStrId
 	MTXT_Flamengo,
 };
 
-#define MISSION_NAMES_START			MTXT_Surveillancetipoff
-#define MISSION_NAMES_COUNT			(MTXT_Lennygetscaught - MISSION_NAMES_START + 1)
+#define MISSION_NAMES_START			MTXT_MRedRiver
+#define MISSION_NAMES_COUNT			(MTXT_EscapeRio - MISSION_NAMES_START + 1)
 
 #define CUTSCENE_NAMES_START		MTXT_Downtown
 #define CUTSCENE_NAMES_COUNT		(MTXT_Credits - CUTSCENE_NAMES_START + 1)

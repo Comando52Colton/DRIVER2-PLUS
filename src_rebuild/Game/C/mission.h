@@ -1,7 +1,7 @@
 #ifndef MISSION_H
 #define MISSION_H
 
-extern char* MissionName[37];
+extern char* MissionName[46];
 
 extern int GameLevel;
 extern int gInvincibleCar;
@@ -15,7 +15,7 @@ extern GAMEMODE WantedGameMode;
 extern int gCurrentMissionNumber;
 extern MS_MISSION*MissionHeader;
 extern int residentCarModels[MAX_CAR_RESIDENT_MODELS];
-extern STREAM_SOURCE* PlayerStartInfo[8];
+extern STREAM_SOURCE* PlayerStartInfo[MAX_PLAYERS];
 extern int numPlayersToCreate;
 extern int gStartOnFoot;
 
@@ -104,6 +104,7 @@ extern void SetPlayerMessage(int player, char *message, int priority, int second
 
 extern int TargetComplete(MS_TARGET *target, int player); // 0x000643C4
 extern int TargetActive(MS_TARGET *target, int player); // 0x00064408
+extern int TargetDistance(MS_TARGET* target, int player); // [A]
 
 extern int Swap2Cars(int curslot, int newslot); // 0x00061784
 

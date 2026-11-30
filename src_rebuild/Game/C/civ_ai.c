@@ -2208,7 +2208,20 @@ int PingInCivCar(int minPingInDist)
 
 	if (requestCopCar)
 	{
-		model = 3;
+		if (gCurrentMissionNumber == 46)
+		{
+			if (Random2(0) & 1) {
+				// 50% chance: select one of models 0, 1, 2
+				model = Random2(0) % 3;  // produces 0, 1, 2
+			}
+			else {
+				// 50% chance: select model 3
+				model = 3;
+			}
+		}
+		else
+			model = 3;
+
 		civDat.controlFlags = CONTROL_FLAG_COP;
 	}
 	else

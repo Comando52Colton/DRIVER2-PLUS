@@ -26,6 +26,8 @@ extern int gThePlayerCar;
 extern int JustReturnedFromCutscene;
 extern int CutsceneEventTrigger;
 
+extern int CutsceneFrameCnt;
+
 extern void InitInGameCutsceneVariables(); // 0x000325C0
 extern void HandleInGameCutscene(); // 0x0003262C
 extern void DrawInGameCutscene(); // 0x00031398

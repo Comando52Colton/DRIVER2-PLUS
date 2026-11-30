@@ -427,15 +427,12 @@ void ProcessDentLump(char *lump_ptr, int lump_size)
 			offset = *(int *)(lump_ptr + model * 4);
 			mem = (u_char*)lump_ptr;
 #if USE_PC_FILESYSTEM
-			if (gContentOverride)
+			char* newDenting;
+			newDenting = LoadCustomCarDentingFromFile(NULL, model);
+			if (newDenting)
 			{
-				char* newDenting;
-				newDenting = LoadCustomCarDentingFromFile(NULL, model);
-				if (newDenting)
-				{
-					mem = (u_char*)newDenting;
-					offset = 0;
-				}
+				mem = (u_char*)newDenting;
+				offset = 0;
 			}
 #endif
 
@@ -457,16 +454,13 @@ void SetupSpecDenting(char *loadbuffer)
 	int offset;
 
 #if USE_PC_FILESYSTEM
-	if (gContentOverride)
-	{
-		char* newDenting;
-		int model;
-		model = residentCarModels[SPECIAL_CAR_SLOT];
+	char* newDenting;
+	int model;
+	model = residentCarModels[SPECIAL_CAR_SLOT];
 
-		newDenting = LoadCustomCarDentingFromFile(NULL, model);
-		if (newDenting)
-			loadbuffer = newDenting;
-	}
+	newDenting = LoadCustomCarDentingFromFile(NULL, model);
+	if (newDenting)
+		loadbuffer = newDenting;
 	
 #endif
 

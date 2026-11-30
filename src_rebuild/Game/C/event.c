@@ -22,6 +22,7 @@
 #include "dr2roads.h"
 #include "ASM/rndrasm.h"
 #include "cutrecorder.h"
+#include "cutscene.h"
 
 struct FixedEvent // same as EVENT but different fields
 {
@@ -127,36 +128,40 @@ enum Station
 
 // TODO: put more meaning into those arrays
 
-int ElTrainData[83] = {
-	6, // train count
+int ElTrainData[122] = {
+	7, // train count
 
-	// train 1 (n 1)
+	// train 1 (n 1) Lincoln Park to Chinatown // Incorrect
 	80, 130, 0x8000,	// speed 1, 2, start direction
 	336284, -220364, 283420, PATH_NODE_STATION,
 	-204500, -158924, 247580, -123084, 188624, -158924, 73520, -138444, 17200, -124148, -39120, PATH_NODE_STATION,
-	-109276, -82131, -80103, -17628, -203568, -124712, -39728, -265000, 129620, -386012, PATH_NODE_WRAP,
+	-109276, -82131, -80103, -17628, -203568, -89312, -236258, -98853, -276793, -93012, -359558, -97126, -383129, -103771, -460267, -88795, -495320, -73688, -564781, PATH_NODE_WRAP,
 
-	// train 2 (n 31)
+	// train 2 (n 40) Cabrini Green Loop // AZ
 	80, 130, 0,
 	-158928, 189219, -123684, 246995, PATH_NODE_CYCLE,
 
-	// train 3 (n 39)
-	0, 90, 0x8000,
-	188402, -425768, 354291, PATH_NODE_WRAP,
+	// train 3 (48) Chinatown to Wicker Park // Correct
+	60, 110, 0x8000,
+	-564781, -74282, -495913, -89386, -460861, -104320, -382535, -97705, -359001, -93604, -277387, -99447, -235675, -89904, -203568, -124712, -39728, -265000, 129620, -425768, 354291, PATH_NODE_WRAP,
 
-	// train 4 (n 46)
-	0, 90, 0x8000,
-	354291, -425168, 188402, PATH_NODE_WRAP,
-
-	// train 5 (n 53)
-	60, 110, 0,
-	-386012, 130215, -264404, -39132, -124688, 16619, -139048, 72943, -159520, 282863, PATH_NODE_STATION,
+	// train 4 (n 73) Wicker Park to Lincoln Park // Correct
+	60, 110, 0x8000,
+	354291, -425168, 130215, -264404, -39132, -124688, 16619, -139048, 72943, -159520, 282863, PATH_NODE_STATION,
 	-204991, -220964, 336284, PATH_NODE_WRAP,
 
-	// train 6 (n 71)
+	// train 5 (n 92) // Downtown Loop // Correct
 	70, 120, 0,
 	-82719, -39712, PATH_NODE_STATION,
-	-115487, -124120, -202968,-18216, -80683, PATH_NODE_CYCLE
+	-115487, -124120, -202968, -18216, -80683, PATH_NODE_CYCLE,
+
+	// train 6 (n 104) Grant Park North // Correct
+	50, 90, 0x8000,
+	-282868, 19521, -177082, 18470, -120581, PATH_NODE_WRAP,
+
+	// train 7 (n 113) Grant Park South // Correct
+	50, 90, 0x8000,
+	-120581, 19516, -176488, 20537, -282868, PATH_NODE_WRAP
 };
 
 int VegasTrainData[7] = {
@@ -179,8 +184,9 @@ int HavanaFerryData[12] = {
 	25, 0, 64, 315750, 130740, 135960	// Ferry 2
 };
 
-int RioFerryData[6] = {
-	6, 0, 0, 200384, 387424, 410000
+int RioFerryData[12] = {
+	6, 0, 0, 200384, 387424, 410000,
+	0, 0, 0, 200384, 390000, 390000 // Lose the cops
 };
 
 int HavanaMiniData[4] = {
@@ -810,17 +816,17 @@ void InitTrain(EVENT* ev, int count, int type)
 	int* to;
 	int length;
 	int height;
+	int n;
 
 	ev->node = &ev->data[3];
-
 	ev->timer = 0;
 	ev->flags = ev->data[2] | 0x2;
 
 	if (type == 0)
 	{
-		height = -1773;
 		length = 1600;
-
+		height = -1773;
+		
 		SetElTrainRotation(ev);
 	}
 	else if (type == 1)
@@ -837,6 +843,13 @@ void InitTrain(EVENT* ev, int count, int type)
 		}
 
 		ev->rotation = 0;
+	}
+	if (type == 2)
+	{
+		length = 1600;
+		height = 800;
+
+		SetElTrainRotation(ev);
 	}
 
 	ev->position.vy = height;
@@ -962,6 +975,7 @@ void SetUpEvents(int full)
 	EVENT* evt;
 
 	int detonatorModel;
+	int barrierModel;
 	int trainModel;
 
 	EVENT** e;
@@ -1111,7 +1125,10 @@ void SetUpEvents(int full)
 				evt->data = p;
 				evt->position.pad = p - ElTrainData;
 
+				if (n < 6)
 				InitTrain(evt, i, 0);
+				else
+				InitTrain(evt, i, 2);
 
 				if (direction)
 				{
@@ -1165,7 +1182,7 @@ void SetUpEvents(int full)
 		multiCar.event = &event[cEvents];
 
 		evt = multiCar.event;
-		for (i = 0; i < 7; i++)
+		for (i = 0; i < 10; i++)
 		{
 			evt[i].flags = 0x680;
 
@@ -1176,7 +1193,7 @@ void SetUpEvents(int full)
 			evt[i].next = &evt[i + 1];
 		}
 
-		cEvents += 7;
+		cEvents += 10;
 	}
 	else if (GameLevel == 1)
 	{
@@ -1249,8 +1266,8 @@ void SetUpEvents(int full)
 
 		evt = event;
 
-		// in Beat the train we spawn more train cars
-		cCarriages = (gCurrentMissionNumber == 22) ? 9 : 2;
+		// in Beat the train we spawn more train cars // [A] and now in take a ride too
+		cCarriages = (gCurrentMissionNumber == 22) || (gCurrentMissionNumber - 54U < 2) ? 9 : 2;
 
 		for (i = 0; i < cCarriages; i++)
 		{
@@ -1327,29 +1344,32 @@ void SetUpEvents(int full)
 		cEvents += cCarriages;
 		evt = &event[cEvents];
 
-		if (gCurrentMissionNumber == 30)
+		if (gCurrentMissionNumber == 44)
 		{
-			// Destroy the yard
-			evt[0].position.vx = -12283;
-			evt[0].position.vy = -275;
-			evt[0].position.vz = 841243;
+			// Damage Control
+			evt[0].position.vy = -250;
+			evt[0].position.vz = 319031;
 
-			evt[1].position.vx = -13482;
-			evt[1].position.vy = -250;
-			evt[1].position.vz = 841184;
+			evt[1].position.vy = -276;
+			evt[1].position.vz = 314907;
 
-			evt[2].position.vx = -14380;
-			evt[2].position.vy = -276;
-			evt[2].position.vz = 840579;
+			evt[2].position.vy = -250;
+			evt[2].position.vz = 310882;
+
+			evt[3].position.vy = -275;
+			evt[3].position.vz = 306713;
+
+			evt[4].position.vy = -250;
+			evt[4].position.vz = 302627;
+
+			evt[5].position.vy = -274;
+			evt[5].position.vz = 298513;
 
 			i = 0;
-			for (i = 0; i < 3; i++)
+			for (i = 0; i < 6; i++)
 			{
-				if (i == 2)
-					evt[i].rotation = 0;
-				else
-					evt[i].rotation = 2048;
-
+				evt[i].position.vx = -115450;
+				evt[i].rotation = 0;
 				evt[i].flags = 0x400;
 				evt[i].radius = 0;
 			}
@@ -1361,10 +1381,135 @@ void SetUpEvents(int full)
 				evt[0].model = detonatorModel;
 				evt[1].model = detonatorModel;
 				evt[2].model = detonatorModel;
+				evt[3].model = detonatorModel;
+				evt[4].model = detonatorModel;
+				evt[5].model = detonatorModel;
 			}
 
 			firstMissionEvent = &event[cEvents];
-			cEvents += 3;
+			cEvents += 6;
+		}
+
+		if (gCurrentMissionNumber == 30)
+		{
+			// Destroy the yard
+			// South West Bridge Barrier
+			evt[0].position.vx = 153600;
+			evt[0].position.vz = 780288;
+
+			// North East Bridge Barrier
+			evt[1].position.vx = 196103;
+			evt[1].position.vz = 786465;
+
+			evt[2].position.vx = 197125;
+			evt[2].position.vz = 786465;
+
+			evt[3].position.vx = 198147;
+			evt[3].position.vz = 786465;
+
+			evt[4].position.vx = 199169;
+			evt[4].position.vz = 786465;
+
+			// South West Fence Barrier
+			evt[5].position.vx = 194626;
+			evt[5].position.vz = 780439;
+
+			// South East Bridge Barrier
+			evt[6].position.vx = 195106;
+			evt[6].position.vz = 779294;
+
+			evt[7].position.vx = 195106;
+			evt[7].position.vz = 778272;
+
+			evt[8].position.vx = 195106;
+			evt[8].position.vz = 777250;
+
+			evt[9].position.vx = 195106;
+			evt[9].position.vz = 776228;
+
+			evt[10].position.vx = 195106;
+			evt[10].position.vz = 775206;
+
+			evt[11].position.vx = 195106;
+			evt[11].position.vz = 774184;
+
+			evt[12].position.vx = 195106;
+			evt[12].position.vz = 773162;
+
+			// South East Fence Barrier
+			evt[13].position.vx = 164325;
+			evt[13].position.vz = 780237;
+
+			// North East Fence Barrier
+			evt[14].position.vx = 187979;
+			evt[14].position.vz = 786079;
+
+			// Detonators 
+			evt[15].position.vx = -12283;
+			evt[15].position.vy = -275;
+			evt[15].position.vz = 841243;
+
+			evt[16].position.vx = -13482;
+			evt[16].position.vy = -250;
+			evt[16].position.vz = 841184;
+
+			evt[17].position.vx = -14380;
+			evt[17].position.vy = -276;
+			evt[17].position.vz = 840579;
+
+			i = 0;
+			for (i = 0; i < 18; i++)
+			{
+				if (i == 17)
+					evt[i].rotation = 0;
+				else
+					evt[i].rotation = 2048;
+
+				evt[i].flags = 0x400;
+				evt[i].radius = 0;
+
+				if (i > -1 && i < 15)
+				{
+					evt[i].flags = 0x600;
+					evt[i].position.vy = -17;
+					evt[i].rotation = 1024;
+
+					if (i > 5 && i < 14)
+						evt[i].rotation = 0;
+
+					if (i == 14)
+						evt[i].rotation = -860;
+				}
+			}
+
+			if (full)
+			{
+				detonatorModel = FindModelIdxWithName("DETONATOR");
+				barrierModel = 948;
+
+				evt[0].model = barrierModel;
+				evt[1].model = barrierModel;
+				evt[2].model = barrierModel;
+				evt[3].model = barrierModel;
+				evt[4].model = barrierModel;
+				evt[5].model = barrierModel;
+				evt[6].model = barrierModel;
+				evt[7].model = barrierModel;
+				evt[8].model = barrierModel;
+				evt[9].model = barrierModel;
+				evt[10].model = barrierModel;
+				evt[11].model = barrierModel;
+				evt[12].model = barrierModel;
+				evt[13].model = barrierModel;
+				evt[14].model = barrierModel;
+
+				evt[15].model = detonatorModel;
+				evt[16].model = detonatorModel;
+				evt[17].model = detonatorModel;
+			}
+
+			firstMissionEvent = &event[cEvents];
+			cEvents += 18;
 		}
 	}
 	else if (GameLevel == 3)
@@ -1454,7 +1599,7 @@ void SetUpEvents(int full)
 			firstMissionEvent = &event[cEvents];
 			cEvents += 3;
 		}
-		else if (gCurrentMissionNumber - 39U < 2)
+		else if (gCurrentMissionNumber - 39U < 2 || gCurrentMissionNumber == 46)
 		{
 			// setup Lenny helicopter
 			evt[cEvents].flags = 0xC0;
@@ -2578,7 +2723,7 @@ void StepEvents(void)
 					}
 				}
 			}
-			else if (flags == 0xc0)
+			else if (flags == 0xc0 || gCurrentMissionNumber == 46)
 			{
 				StepHelicopter(ev);
 			}
@@ -2687,6 +2832,47 @@ void StepEvents(void)
 	if (cameraDelay.delay != 0 && --cameraDelay.delay == 0)
 	{
 		SetSpecialCamera((SpecialCamera)cameraDelay.type, 1);
+	}
+
+	if (gCurrentMissionNumber == 44)
+	{
+		ev = &firstMissionEvent[0];
+
+		for (i = 0; i < 6; ++i)
+		{
+			if (Mission.timer[0].count == 0 && TargetActive(&MissionTargets[0], 0))
+			{
+				if (Mission.gameover_delay == 60)
+				{
+					ev->position.vy = 0;
+					ev->position.vx = -115465;
+					ev->rotation = 2048;
+				}
+
+				if (Mission.gameover_delay == 59)
+					AddExplosion(ev->position, HEY_MOMMA);
+
+				ev++;
+			}
+		}
+
+		for (i = 0; i < 6; ++i)
+		{
+			if (gInGameCutsceneID == 1)
+			{
+				if (CutsceneFrameCnt == 460)
+				{
+					ev->position.vy = 0;
+					ev->position.vx = -115465;
+					ev->rotation = 2048;
+				}
+
+				if (CutsceneFrameCnt == 461)
+					AddExplosion(ev->position, HEY_MOMMA);
+
+				ev++;
+			}
+		}
 	}
 }
 
@@ -3384,35 +3570,66 @@ void TriggerDoor(FixedEvent* door, int* stage, int sound)
 // [D] [T]
 VECTOR* TriggerEvent(int i)
 {
-	static int stage[10];
+	static int stage[15];
 
 	EVENT* ev;
 	int loop;
+	int barriers;
 	VECTOR* pos;
 
 	pos = NULL;
 
 	if (i == -1) // initialize
 	{
-		for (loop = 0; loop < 10; loop++)
+		for (loop = 0; loop < 15; loop++)
 			stage[loop] = 0;
 
 		return NULL;
 	}
 
-	if (GameLevel >= 2 && i > 0 && i < 4) // Vegas and Rio detonators
+	if (gCurrentMissionNumber == 30 && i > 9 && i < 28) // Vegas detonator and barriers
+	{
+		if (stage[i] == 0)
+		{
+				ev = &firstMissionEvent[i - 10];
+
+				ev->next = firstEvent->next;
+
+				firstEvent->next = ev;
+
+				VisibilityLists(VIS_ADD, ev - event);
+				SetMSoundVar(i, NULL);
+
+				detonator.count++;
+		}
+	}
+	else if (gCurrentMissionNumber == 35 && i > 0 && i < 4) // Rio detonators
 	{
 		if (stage[i] == 0)
 		{
 			ev = &firstMissionEvent[i - 1];
 
 			ev->next = firstEvent->next;
+
 			firstEvent->next = ev;
 
 			VisibilityLists(VIS_ADD, ev - event);
 			SetMSoundVar(i, NULL);
 
 			detonator.count++;
+		}
+	}
+	else if (gCurrentMissionNumber == 44 && i > 9 && i < 16) // [A] Damage Control detonators
+	{
+		if (stage[i] == 0)
+		{
+			ev = &firstMissionEvent[i - 10];
+
+			ev->next = firstEvent->next;
+			firstEvent->next = ev;
+
+			VisibilityLists(VIS_ADD, ev - event);
+			SetMSoundVar(i, NULL);
 		}
 	}
 	else
@@ -3557,7 +3774,7 @@ VECTOR* TriggerEvent(int i)
 						event[1].node++;
 					}
 
-					SetMSoundVar(1, &event[1].position);
+					SetMSoundVar(2, &event[1].position);
 
 					event[1].timer = 0;
 					events.cameraEvent = &event[1];
@@ -3591,6 +3808,7 @@ VECTOR* TriggerEvent(int i)
 					MakeEventTrackable(ev);
 
 					event[1].next = &event[2];
+
 					break;
 				case 4:
 					TriggerDoor(&vegasDoor[i - 4], &stage[i], 0);
@@ -3614,6 +3832,7 @@ VECTOR* TriggerEvent(int i)
 				case 0:
 					event->timer = 1;
 					break;
+
 				case 4:
 					// open race track gates
 					TriggerDoor(&rioDoor[2], &stage[i], 0);
@@ -3648,6 +3867,33 @@ VECTOR* TriggerEvent(int i)
 					TriggerDoor(&rioDoor[5], &stage[i], 0);
 				
 					events.cameraEvent = (EVENT*)&rioDoor[4];
+
+				case 9: // Rio boat on Lose the cops
+					event->position.vx = RioFerryData[9];
+					event->position.vz = RioFerryData[10];
+
+					event->timer = 1;
+
+					event->node = &RioFerryData[10];
+					event->data = &RioFerryData[6];
+
+					// [A] reset Ferry angles
+					event->data[1] = RSIN(CameraCnt * 32) >> 9;
+					event->data[2] = RCOS(CameraCnt * 16) + 4096 >> 7;
+
+					event->flags |= 0x20;
+
+					break;
+
+				case 10: // [A] Escape Rio dead helocopter
+					event[1].position.vy = -17;
+					event[1].position.vx = -241619;
+					event[1].position.vz = -212638;
+					event[1].timer = -2;
+					event[1].model = HelicopterData.deadModel;
+					event[1].flags = 0x600;
+
+					break;
 			}
 		}
 	}
@@ -3866,9 +4112,9 @@ int DetonatorTimer(void)
 					AddExplosion(pos, HEY_MOMMA);
 
 					rememberCameraAngle = camera_angle;
-					
+
 					Mission.timer[0].flags &= ~TIMER_FLAG_BOMB_COUNTDOWN;
-					
+
 					SetMissionComplete();
 				}
 				else
@@ -3897,6 +4143,78 @@ int DetonatorTimer(void)
 		else
 		{
 			ScreenShake(detonator.timer - 30, &rememberCameraAngle);
+		}
+	}
+	else if (gCurrentMissionNumber == 30)
+	{ 
+		if (detonator.timer - 141U < 19)
+		{
+			ScreenShake(detonator.timer - 140, &rememberCameraAngle);
+			Setup_Smoke(&firstMissionEvent[15].position, 100, 500, SMOKE_BLACK, 0, &dummy, 0);
+		}
+		else
+		{
+			if (detonator.timer == 167)
+			{
+				ev = &firstMissionEvent[16];
+				ev++;
+			}
+			else
+			{
+				if (detonator.timer < 168)
+				{
+					if (detonator.timer == 0)
+					{
+						cnt = detonator.count - 1;
+						ev = &firstMissionEvent[15];
+
+						if (detonator.count < 3)
+						{
+							while (detonator.count = cnt, detonator.count != -1)
+							{
+								AddExplosion(ev->position, BIG_BANG);
+								cnt = detonator.count - 1;
+								ev++;
+							}
+
+							return 0;
+						}
+
+						detonator.timer = 200;
+						SetSpecialCamera(SPECIAL_CAMERA_SET, 0);
+						events.cameraEvent = (EVENT*)0x1;
+
+						rememberCameraAngle = camera_angle;
+					}
+					else if (detonator.timer == 160)
+					{
+						{
+							AddExplosion(firstMissionEvent[16].position, HEY_MOMMA);
+						}
+					}
+
+					detonator.timer--;
+					return 1;
+				}
+
+				ev = &firstMissionEvent[15];
+
+				if (detonator.timer == 180)
+				{
+					ev++;
+				}
+				else if (detonator.timer != 190)
+				{
+					detonator.timer--;
+					return 1;
+				}
+			}
+
+			pos.vx = ev->position.vx;
+			pos.vy = ev->position.vy;
+			pos.vz = ev->position.vz;
+
+			AddExplosion(pos, BIG_BANG);
 		}
 	}
 	else

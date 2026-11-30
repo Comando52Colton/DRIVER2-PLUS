@@ -515,7 +515,7 @@ void GlobalTimeStep(void)
 						// wake up cops if they've ben touched
 						// [A] check player felony.
 						// If player touch them without felony player will be charged with felony (hit cop car)
-						if (numCopCars < 4 && numActiveCops < maxCopCars && GameType != GAME_GETAWAY && *felony >= FELONY_PURSUIT_MIN_VALUE)
+						if (numCopCars < 6 && numActiveCops < maxCopCars && GameType != GAME_GETAWAY && *felony >= FELONY_PURSUIT_MIN_VALUE)
 						{
 							if (cp->controlType == CONTROL_TYPE_PLAYER && IS_ROADBLOCK_CAR(c1))
 							{
@@ -1127,7 +1127,7 @@ void ProcessCarPad(CAR_DATA* cp, u_int pad, char PadSteer, char use_analogue)
 					if (ActiveCheats.cheat12 && (GameLevel == 1 || GameLevel == 2))		// [A] play as Jericho cheat
 						whoExit = OTHER_MODEL;
 
-					ActivatePlayerPedestrian(cp, NULL, 0, NULL, whoExit);
+					ActivatePlayerPedestrian(cp, NULL, 0, 0, NULL, whoExit);
 				}
 			}
 			else if (lockAllTheDoors != 0)

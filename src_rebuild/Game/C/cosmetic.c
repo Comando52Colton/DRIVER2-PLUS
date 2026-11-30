@@ -70,8 +70,7 @@ void ProcessCosmeticsLump(char *lump_ptr, int lump_size)
 			car_cosmetics[i] = *(CAR_COSMETICS*)((u_char*)lump_ptr + offset);
 
 #if USE_PC_FILESYSTEM
-			if(gContentOverride)
-				LoadCustomCarCosmetics(&car_cosmetics[i], model);
+			LoadCustomCarCosmetics(&car_cosmetics[i], model);
 #endif
 			FixCarCos(&car_cosmetics[i], model);
 		}
@@ -147,8 +146,7 @@ void SetupSpecCosmetics(char *loadbuffer)
 #endif
 
 #if USE_PC_FILESYSTEM
-	if (gContentOverride)
-		LoadCustomCarCosmetics(&car_cosmetics[SPECIAL_CAR_SLOT], model);
+	LoadCustomCarCosmetics(&car_cosmetics[SPECIAL_CAR_SLOT], model);
 #endif
 
 	// [A] don't forget
@@ -500,8 +498,8 @@ void AddNightLights(CAR_DATA *cp)
 		lightFlag = 8 << (loop & 0x1f);
 
 		col.r = 128;
-		col.g = 124;
-		col.b = 112;
+		col.g = 128;
+		col.b = 128;
 		col2 = col;
 
 		if (cp->ap.damage[loop] < 1000)
@@ -643,9 +641,9 @@ void AddNightLights(CAR_DATA *cp)
 	// front lights pool
 	if (lit)
 	{
-		col.r = 128;
-		col.g = 120;
-		col.b = 110;
+		col.r = 255;
+		col.g = 255;
+		col.b = 255;
 
 		PlacePoolForCar(cp, &col, 1, 0);
 	}
@@ -708,7 +706,7 @@ void AddExhaustSmoke(CAR_DATA *cp, int black_smoke, int WheelSpeed)
 
 	D_CHECK_ERROR(cp < car_data, "Invalid car");
 
-	if (cp->controlType == CONTROL_TYPE_CIV_AI && cp->ai.c.thrustState == CIV_AI_THRUST_STOP && (cp->ai.c.ctrlState == CIV_AI_CTRL_PARKED || cp->ai.c.ctrlState == CIV_AI_CTRL_EMPTY))
+	if (cp->controlType ==  CONTROL_TYPE_CIV_AI && cp->ai.c.thrustState == CIV_AI_THRUST_STOP && (cp->ai.c.ctrlState == CIV_AI_CTRL_PARKED || cp->ai.c.ctrlState == CIV_AI_CTRL_EMPTY))
 		return;
 
 	if (WheelSpeed > 512 * 64)

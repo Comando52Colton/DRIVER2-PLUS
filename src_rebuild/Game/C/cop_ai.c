@@ -242,7 +242,7 @@ void InitCopData(COP_DATA* pCopData)
 	pTrigger = pCopData->trigger;
 	trigger = 0;
 
-	while (pTrigger < pCopData->trigger + 4)
+	while (pTrigger < pCopData->trigger + 6)
 	{
 		*pTrigger = trigger;
 		pTrigger++;
@@ -296,7 +296,7 @@ void InitCops(void)
 	{
 		gCopRespawnTime = 320;
 
-		if (gCurrentMissionNumber < 40)
+		if (gCurrentMissionNumber < 47)
 			gCopRespawnTime = gCurrentMissionNumber * -4 + 320;
 	}
 
@@ -894,6 +894,7 @@ void ControlCopDetection(void)
 			if (first_offence == 0)
 			{
 				CopSay(12, 0);
+
 				FunkUpDaBGMTunez(0);
 			}
 		}

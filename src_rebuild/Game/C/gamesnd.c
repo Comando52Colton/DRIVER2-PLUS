@@ -143,7 +143,7 @@ tunnelinfo tunnels;
 // [D] [T]
 void LoadBankFromLump(int bank, int lump)
 {
-	static u_int blockLimit[73] = { 0 };
+	static u_int blockLimit[74] = { 0 };
 
 	int size;
 	char* name;
@@ -363,9 +363,9 @@ void LoadLevelSFX(int missionNum)
 		missionNum != 9 && missionNum != 10 && missionNum != 11 &&
 		missionNum != 13 && missionNum != 14 && missionNum != 18 &&
 		missionNum != 19 && missionNum != 20 && missionNum != 22 &&
-		missionNum != 26 && missionNum != 28 && missionNum != 31 &&
-		missionNum != 33 && missionNum != 34 && missionNum != 38 &&
-		missionNum != 40)
+		missionNum != 28 && missionNum != 31 && missionNum != 33 && 
+		missionNum != 34 && missionNum != 38 && missionNum != 40 && 
+		missionNum != 44)
 	{
 		// first bank - directions
 		// second bank - 
@@ -448,10 +448,14 @@ void LoadLevelSFX(int missionNum)
 		case 27:
 			index = SBK_ID_MISSION_27;
 			break;
+		case 28: // [A] Steal the keys
+			index = SBK_ID_MISSION_28;
+			break;
 		case 29:
 			index = SBK_ID_MISSION_29;
 			break;
 		case 30:
+		case 44: // [A] Damage Control
 			index = SBK_ID_MISSION_30;
 			break;
 		case 25:
@@ -479,15 +483,19 @@ void LoadLevelSFX(int missionNum)
 			index = SBK_ID_VEGAS_TAKEADRIVE;
 			break;
 		case 11:
+		case 12: // [A] Truck to the lock up
 		case 20:
 		case 21:
 		case 56:
 		case 57:
-			index = SBK_ID_MISSION_11;
+			index = SBK_ID_TRUCK;
 			break;
 		default:
 			index = 0;
 	}
+
+	if (MissionHeader->type & 4) // [A] Driving Games 321 Countdown sounds
+		index = SBK_ID_COUNTDOWN;
 
 	// mission bank	
 	if (index != 0)
@@ -527,8 +535,10 @@ void LoadLevelSFX(int missionNum)
 	// and set cop model (car sound bank)
 	if (missionNum == 7 || missionNum == 9 ||
 		missionNum == 11 || missionNum == 20 ||
-		missionNum == 26 || missionNum == 31 ||
-		missionNum == 33 || missionNum == 40)
+		missionNum == 22 || missionNum == 28 ||
+		missionNum == 31 || missionNum == 33 || 
+		missionNum == 34 || missionNum == 40 || 
+		missionNum == 44)
 	{
 		gDoCopSpeech = 0;
 
@@ -896,42 +906,60 @@ void ControlSpeech(SPEECH_QUEUE* pSpeechQueue)
 	}
 }
 
+int IsModel3Chasing(void)
+{
+	CAR_DATA* cp = car_data;
+	do {
+		if (cp->controlFlags == CONTROL_FLAG_COP || cp->controlFlags == CONTROL_FLAG_COP_SLEEPING 
+			|| cp->controlType == CONTROL_TYPE_PURSUER_AI)
+			if (cp->ap.model == 3 && cp->ai.p.dying == 0)
+			{
+				return 1;  // Found a slot-3 car that is a cop
+			}
+	} while (++cp < &car_data[MAX_CARS]);
+
+	return 0;
+}
+
 // [D] [T]
 void CopSay(int phrase, int direction)
 {
 	if (!gDoCopSpeech)
 		return;
 
-	PlaySpeech(&gSpeechQueue, phrase);
+	if (gCurrentMissionNumber == 46 && !IsModel3Chasing())
+		return;
 
-	if (phrase == 10)
-	{
-		if (cop_bank == 1)
-			return;
+		PlaySpeech(&gSpeechQueue, phrase);
 
-		if (cop_bank != 2 && cop_bank != 3)
-			return;
-
-	}
-	else
-	{
-		if (phrase != 15)
-			return;
-
-		if (cop_bank != 1) 
+		if (phrase == 10)
 		{
-			if (cop_bank == 2)
-				return;
-			
-			if (cop_bank == 3)
+			if (cop_bank == 1)
 				return;
 
-			if (cop_bank != 4)
+			if (cop_bank != 2 && cop_bank != 3)
 				return;
+
 		}
-	}
+		else
+		{
+			if (phrase != 15)
+				return;
 
-	PlaySpeech(&gSpeechQueue, direction + 1);
+			if (cop_bank != 1)
+			{
+				if (cop_bank == 2)
+					return;
+
+				if (cop_bank == 3)
+					return;
+
+				if (cop_bank != 4)
+					return;
+			}
+		}
+
+		PlaySpeech(&gSpeechQueue, direction + 1);
 }
 
 
@@ -978,8 +1006,8 @@ void InitDopplerSFX(void)
 		loudhail_time = 75;
 }
 
-char force_idle[8] = { 0 };
-char force_siren[8] = { 0 };
+char force_idle[16] = { 0 };
+char force_siren[16] = { 0 };
 
 // [D] [T]
 void DoDopplerSFX(void)
@@ -1372,18 +1400,18 @@ void DoPoliceLoudhailer(int cars, ushort* indexlist, u_int* dist)
 
 		carId = indexlist[i];
 
-		car_ptr = &car_data[carId];
+		car_ptr = &car_data[carId];  
 
 		if (dist[carId] > 0x6000)
 			dist[carId] -= 0x6000;
 
-		if (car_ptr->controlType == CONTROL_TYPE_PURSUER_AI && car_ptr->ai.p.dying == 0 &&
+		if (car_ptr->controlType == CONTROL_TYPE_PURSUER_AI && car_ptr->ap.model == 3 && car_ptr->ai.p.dying == 0 &&
 			time < loudhail_time && rnd == (rnd / 31) * 31)
 		{
-			Start3DTrackingSound(-1, SOUND_BANK_VOICES, rnd % 2 + 13, 
-				(VECTOR*)car_ptr->hd.where.t, 
+			Start3DTrackingSound(-1, SOUND_BANK_VOICES, rnd % 2 + 13,
+				(VECTOR*)car_ptr->hd.where.t,
 				(LONGVECTOR3*)car_ptr->st.n.linearVelocity);
-			
+
 			loudhail_time = 0;
 			break;
 		}
@@ -1528,7 +1556,7 @@ void ExplosionSound(VECTOR* pos, int type)
 	{
 		bang = GetMissionSound(12);
 	}
-	else if (gCurrentMissionNumber == 30 || gCurrentMissionNumber == 35)
+	else if (gCurrentMissionNumber == 30 || gCurrentMissionNumber == 35 || gCurrentMissionNumber == 44)
 	{
 		bang = GetMissionSound(29);
 	}
@@ -1736,7 +1764,7 @@ void SoundTasks(void)
 		LeadHorn(&car_data[MainPlayer.targetCarId]);		// use target id instead
 
 	// FIXME: move it to MC_SND?
-	if (jericho_in_back != 0 && (gCurrentMissionNumber == 20 || gCurrentMissionNumber == 25 || gCurrentMissionNumber == 39))
+	if (jericho_in_back != 0 && (gCurrentMissionNumber - 20U < 2 || gCurrentMissionNumber == 25 || gCurrentMissionNumber == 39))
 	{
 		JerichoSpeak();
 	}
@@ -2553,7 +2581,7 @@ void InitLeadHorn(void)
 		case 4:		// Tailing the drop
 		case 10:	// Follow up the lead
 		case 18:	// Tail Jericho
-		case 26:	// Steal the ambulance
+		//case 26:	// Steal the ambulance
 			horn_time = UINT_MAX;
 			break;
 		default:

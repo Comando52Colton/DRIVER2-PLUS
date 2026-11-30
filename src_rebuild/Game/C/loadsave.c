@@ -95,7 +95,7 @@ void GetGameProfilePath(char* str)
 	if (homepath)
 	{
 		strcpy(str, homepath);
-		strcat(str, "/.driver2");
+		strcat(str, "/.driver2+");
 
 		// create Driver 2 home dir
 		_mkdir(str);

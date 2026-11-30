@@ -30,7 +30,7 @@ extern void DestroyCivPedestrians(); // 0x00072FD0
 
 extern void DestroyPedestrian(LPPEDESTRIAN pPed); // 0x00071FB4
 
-extern int ActivatePlayerPedestrian(CAR_DATA *pCar, char *padId, int direction, LONGVECTOR4* position, PED_MODEL_TYPES playerType); // 0x0006E6C4
+extern int ActivatePlayerPedestrian(CAR_DATA *pCar, char *padId, int palette, int direction, LONGVECTOR4* position, PED_MODEL_TYPES playerType); // 0x0006E6C4
 extern LPPEDESTRIAN  CreatePedestrian(); // 0x000720AC
 
 extern void PlaceRoadBlockCops(); // 0x0006EC88

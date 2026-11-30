@@ -1430,9 +1430,9 @@ void DrawCar(CAR_DATA* cp, int view)
 		if (lightsOnDelay[cp->id])
 			return;
 
-		col.r = 128;
-		col.g = 120;
-		col.b = 110;
+		col.r = 191;
+		col.g = 191;
+		col.b = 191;
 
 		PlacePoolForCar(cp, &col, 1, 1);
 		return;
@@ -1571,7 +1571,8 @@ void DrawCar(CAR_DATA* cp, int view)
 			AddSmokingEngine(cp, doSmoke - 1, WheelSpeed);
 
 #if ENABLE_GAME_ENCHANCEMENTS
-		AddExhaustSmoke(cp, doSmoke > 1, WheelSpeed);
+		if (SilenceThisCar(cp->id) == 0)
+			AddExhaustSmoke(cp, doSmoke > 1, WheelSpeed);
 #endif
 
 		SetShadowPoints(cp, corners);

@@ -30,23 +30,23 @@ enum SoundBankIds
 	// Jones banks
 	SBK_ID_MISSION_2 = 45,	// Chase the witness
 	SBK_ID_MISSION_3 = 46,	// Train pursuit
-	SBK_ID_MISSION_4 = 47,
-	SBK_ID_MISSION_10 = 48,
-
-	SBK_ID_MISSION_11 = 49,	// Hijack the truck
-	SBK_ID_MISSION_13 = 50,	// Steal the truck
+	SBK_ID_MISSION_4 = 47, // Tailing the drop
+	SBK_ID_MISSION_10 = 48, // Follow up the lead
+	SBK_ID_TRUCK = 49,	// Hijack the truck / [A] Truck to the lock up
+	SBK_ID_MISSION_13 = 50,	// Stop the truck
 	SBK_ID_FERRY = 51,	// Escape to ferry / To the docks
 	SBK_ID_MISSION_18 = 52,	// Tail Jericho
 	SBK_ID_MISSION_22 = 53,	// Beat the train
 	SBK_ID_MISSION_23 = 54,	// Car bomb
-	SBK_ID_MISSION_24 = 55,	// Stake out
-	SBK_ID_MISSION_27 = 56,
+	SBK_ID_MISSION_24 = 55,	// Car bomb getaway
+	SBK_ID_MISSION_27 = 56, // Stake out
+	SBK_ID_MISSION_28 = 72, // [A] Steal the Keys
 	SBK_ID_MISSION_29 = 57,	// C4 deal
-	SBK_ID_MISSION_30 = 58,	// Destroy the yard
+	SBK_ID_MISSION_30 = 58,	// Destroy the yard / [A] Damage Control
 	SBK_ID_MISSION_32 = 59,	// Steal the cop car
-	SBK_ID_MISSION_33 = 60,	// Caine's cash - UNUSED
+	SBK_ID_MISSION_33 = 60,	// Caine's cash
 	SBK_ID_MISSION_35 = 61,	// Boat jump
-	SBK_ID_MISSION_39 = 62,	// Lenny escaping - UNUSED
+	SBK_ID_MISSION_39 = 62,	// Lenny escaping
 	SBK_ID_MISSION_40 = 63,	// Lenny gets caught
 
 	SBK_ID_HAVANA_TAKEADRIVE = 64,
@@ -74,8 +74,8 @@ extern int TimeSinceLastSpeech;
 
 extern char phrase_top;
 
-extern char force_idle[8];
-extern char force_siren[8];
+extern char force_idle[16];
+extern char force_siren[16];
 
 extern SPEECH_QUEUE gSpeechQueue;
 

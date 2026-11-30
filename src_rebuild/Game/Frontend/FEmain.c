@@ -18,7 +18,6 @@
 #include "C/fmvplay.h"
 #include "C/gamesnd.h"
 #include "C/scores.h"
-#include "C/loadsave.h"
 #include "C/spool.h"
 #include "C/state.h"
 
@@ -590,50 +589,59 @@ char carNumLookup[4][10] = {
 
 int minmaxSelections[4][2] = {
 
-	{ 0, 8 },
-	{ 8, 18 },
-	{ 18, 28 },
-	{ 28, 37 }
+	{ 0, 11 },
+	{ 11, 22 },
+	{ 22, 34 },
+	{ 34, 46 }
 };
 
-BOTCH botch[38] = {
-	{ 1, &MissionName[0]},
-	{ 2, &MissionName[1]},
-	{ 3, &MissionName[2]},
-	{ 4, &MissionName[3]},
-	{ 5, &MissionName[4]},
-	{ 6, &MissionName[5]},
-	{ 7, &MissionName[6]},
-	{ 9, &MissionName[7]},
-	{ 10, &MissionName[8]},
-	{ 11, &MissionName[9]},
-	{ 13, &MissionName[10]},
-	{ 14, &MissionName[11]},
-	{ 15, &MissionName[12]},
-	{ 16, &MissionName[13]},
-	{ 17, &MissionName[14]},
-	{ 18, &MissionName[15]},
-	{ 19, &MissionName[16]},
-	{ 20, &MissionName[17]},
-	{ 21, &MissionName[18]},
-	{ 22, &MissionName[19]},
-	{ 23, &MissionName[20]},
-	{ 24, &MissionName[21]},
-	{ 25, &MissionName[22]},
-	{ 26, &MissionName[23]},
-	{ 27, &MissionName[24]},
-	{ 28, &MissionName[25]},
-	{ 29, &MissionName[26]},
-	{ 30, &MissionName[27]},
-	{ 31, &MissionName[28]},
-	{ 32, &MissionName[29]},
-	{ 33, &MissionName[30]},
-	{ 34, &MissionName[31]},
-	{ 35, &MissionName[32]},
-	{ 37, &MissionName[33]},
-	{ 38, &MissionName[34]},
-	{ 39, &MissionName[35]},
-	{ 40, &MissionName[36]},
+BOTCH botch[47] = {
+	{ 41, &MissionName[0]},
+	{ 1, &MissionName[1]},
+	{ 2, &MissionName[2]},
+	{ 3, &MissionName[3]},
+	{ 4, &MissionName[4]},
+	{ 5, &MissionName[5]},
+	{ 6, &MissionName[6]},
+	{ 7, &MissionName[7]},
+	{ 8, &MissionName[8]},
+	{ 43, &MissionName[9]},
+	{ 9, &MissionName[10]},
+	{ 10, &MissionName[11]},
+	{ 11, &MissionName[12]},
+	{ 12, &MissionName[13]},
+	{ 13, &MissionName[14]},
+	{ 14, &MissionName[15]},
+	{ 15, &MissionName[16]},
+	{ 16, &MissionName[17]},
+	{ 17, &MissionName[18]},
+	{ 18, &MissionName[19]},
+	{ 19, &MissionName[20]},
+	{ 20, &MissionName[21]},
+	{ 21, &MissionName[22]},
+	{ 22, &MissionName[23]},
+	{ 23, &MissionName[24]},
+	{ 24, &MissionName[25]},
+	{ 42, &MissionName[26]},
+	{ 25, &MissionName[27]},
+	{ 26, &MissionName[28]},
+	{ 44, &MissionName[29]},
+	{ 27, &MissionName[30]},
+	{ 28, &MissionName[31]},
+	{ 29, &MissionName[32]},
+	{ 30, &MissionName[33]},
+	{ 31, &MissionName[34]},
+	{ 32, &MissionName[35]},
+	{ 33, &MissionName[36]},
+	{ 34, &MissionName[37]},
+	{ 35, &MissionName[38]},
+	{ 36, &MissionName[39]},
+	{ 37, &MissionName[40]},
+	{ 38, &MissionName[41]},
+	{ 45, &MissionName[42]},
+	{ 39, &MissionName[43]},
+	{ 40, &MissionName[44]},
+	{ 46, &MissionName[45]},
 	{ 0,NULL}
 };
 
@@ -1067,7 +1075,7 @@ void DrawScreen(PSXSCREEN *pScr)
 	{
 		GetTimeStamp(version_info);
 
-		if (iScreenSelect == SCREEN_CUTCITY && (gFurthestMission < 39))
+		if (iScreenSelect == SCREEN_CUTCITY && (gFurthestMission < 45))
 		{
 			// hide the Director's Cut button
 			numBtnsToDraw = pScr->numButtons - 1;
@@ -2250,7 +2258,7 @@ int CarSelectScreen(int bSetup)
 		}
 
 		// setup unlockable cars
-		if (gFurthestMission == 40 && NumPlayers == 1)
+		if (gFurthestMission > 45 && NumPlayers == 1)
 		{
 			for (int i = 4; i < 9; i++)
 			{
@@ -2258,7 +2266,7 @@ int CarSelectScreen(int bSetup)
 				// [A] minimal requirement for this car to be selectable
 				extern int gContentOverride;
 				if (i == 8)
-					CarAvailability[0][i] = gContentOverride && FileExists("LEVELS\\CHICAGO\\CARMODEL_11_clean.MDL");	// remove truck
+					CarAvailability[0][i] = FileExists("LEVELS\\CHICAGO\\CARMODEL_11_clean.MDL");	// remove truck
 				else
 					CarAvailability[0][i] = 1;
 #else
@@ -2275,7 +2283,7 @@ int CarSelectScreen(int bSetup)
 			for (int i = 4; i < 9; i++)
 			{
 				// unlock the cop car only
-				int unlocked = (i == 4) && gFurthestMission == 40;
+				int unlocked = (i == 4) && gFurthestMission > 45;
 
 				CarAvailability[0][i] = unlocked; 
 				CarAvailability[1][i] = unlocked;
@@ -2513,7 +2521,7 @@ int MissionSelectScreen(int bSetup)
 		{
 			if (botch[currMission + i].missNum > gFurthestMission ||
 				currMission + i >= minmaxSelections[currCity][1] ||
-				currMission + i > 36) 
+				currMission + i > 45) 
 			{
 				done = true;
 			}
@@ -2998,7 +3006,7 @@ int CutSceneCitySelectScreen(int bSetup)
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 
-			if (gFurthestMission == 40)
+			if (gFurthestMission > 45)
 			{
 				pCurrScreen->buttons[0].u = 5;
 				pCurrScreen->buttons[3].d = 5;
@@ -3623,7 +3631,7 @@ int CheatScreen(int bSetup)
 		return 0;
 	}
 
-	if (gFurthestMission == 40) 
+	if (gFurthestMission > 45) 
 		numOpen = 4 + ENABLE_BONUS_CONTENT * 2;	// [A] now 5 elements as "Bonus gallery" is open
 	else 
 		numOpen = AvailableCheats.cheat1 + AvailableCheats.cheat2 + AvailableCheats.cheat3 + AvailableCheats.cheat4;
@@ -3661,7 +3669,7 @@ int CheatScreen(int bSetup)
 
 	for (i = 0; i < 6; i++)
 	{
-		if (evilRuss[i] || gFurthestMission == 40)
+		if (evilRuss[i] || gFurthestMission > 45)
 		{
 			sprintf(pCurrScreen->buttons[i].Name, GET_GAME_TXT(cheatText[i + 1]));
 			cheatOn[k++] = i;

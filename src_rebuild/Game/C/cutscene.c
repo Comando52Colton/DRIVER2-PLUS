@@ -555,15 +555,17 @@ int LoadInGameCutscene(int subindex)
 // [D] [T]
 int TriggerInGameCutsceneSystem(int cutscene)
 {
-	static char padid[8];
+	static char padid[MAX_PLAYERS];
 
 	int slot;
 	CAR_DATA *cp;
 	REPLAY_STREAM *stream;
 	int player_id;
 	int bDamageOverride;
+	int bFelonyOverride;
 
 	bDamageOverride = 0;
+	bFelonyOverride = 0;
 
 	if(cutscene > -1)
 	{
@@ -612,6 +614,7 @@ int TriggerInGameCutsceneSystem(int cutscene)
 								stream->SourceType.model = residentCarModels[car_data[MainPlayer.playerCarId].ap.model];
 
 								bDamageOverride = 1;
+								bFelonyOverride = 1;
 								gCutsceneAtEnd = 0;
 							}
 						}
@@ -650,6 +653,15 @@ int TriggerInGameCutsceneSystem(int cutscene)
 
 							cp->totalDamage = car_data[slot].totalDamage;
 							DentCar(cp);
+						}
+
+						if (bFelonyOverride)
+						{
+							slot = MainPlayer.playerCarId;
+
+							bFelonyOverride = 0;
+
+							cp->felonyRating = car_data[slot].felonyRating;
 						}
 					}
 					else 

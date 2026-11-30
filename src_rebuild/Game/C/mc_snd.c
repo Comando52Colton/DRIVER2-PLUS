@@ -9,6 +9,9 @@
 #include "sound.h"
 #include "xaplay.h"
 #include "glaunch.h"
+#include "cop_ai.h"
+#include "felony.h"
+#include "event.h"
 
 typedef struct __io
 {
@@ -25,71 +28,63 @@ typedef struct __xa_request
 	char cutscene;
 } xa_request;
 
-char missionstarts[42] = {
+char missionstarts[47] = {
 	0xFF, 0xFF, 0, 2, 4, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-	6, 8, 0xFF, 9, 0xFF, 12, 13, 0xFF, 14, 0xFF, 19,
-	20, 0xFF, 21, 24, 26, 0xFF, 28, 0xFF, 30,
-	33, 0xFF, 37, 39, 0xFF, 41, 0xFF, 0xFF, 0xFF,
-	46, 48, 49
+	6, 8, 9, 10, 0xFF, 13, 14, 0xFF, 15, 0xFF, 20,
+	21, 22, 24, 27, 29, 0xFF, 31, 33, 35,
+	37, 0xFF, 41, 43, 0xFF, 45, 0xFF, 0xFF, 0xFF,
+	50, 52, 0xFF, 0xFF, 0xFF, 53, 0xFF, 57
 };
 
-io id_map[49] =
+io id_map[57] =
 {
-	{0, 0},{0, 1},
-	
-	{2, 0},
-	{3, 1},
-	{4, 0},
-	{5, 1},
-	{4, 0},
-	{5, 1},
-	{11, 0},
-	
-	{12, 0},{12, 1},
-	
-	{11, 2},
-	
-	{14, 0},{14, 0},
-	
-	{15, 0},
-	
-	{16, 1},{16, 2},
-	
-	{18, 3},{18, 4},
-	
-	{11, 0},{11, 0},
-	
-	{20, 0},
-	
-	{12, 1},
-	
-	{13, 2},
-
-	{21, 0},
-	{31, 1},{31, 0},
-	{11, 1},
-	{23, 0},
-	{24, 1},
-	{26, 0},
-	{27, 1},
-	{28, 2},
-	{34, 0},
-	
-	{29, 1}, {29, 2},
-	
-	{20, 3},
-	{31, 0},
-	{11, 1},
-	{31, 0},
-	{33, 1},
-	{34, 0},
-	{36, 1},
-	{29, 2},
-	{29, 3},
-	{20, 4},
-	{37, 0},
-	{38, 1},
-	{39, 0},
+				     // Null
+				     // Surveilance tip off
+	{0, 0},{0, 1},   // Chase the witness | 0 - 1
+	{2, 0},{3, 1},   // Train Pursuit | 2 - 3
+	{4, 0},{5, 1},   // Tailing the drop | 4 - 5
+				     // Escape to the safehouse
+				     // Chase the intruder
+				     // Caine's Compound
+				     // Jones rendezvous
+		             // Leaving Chicago
+	{4, 0},{5, 1},   // Follow up the lead | 6 - 7
+	{11, 0},         // Hijack the truck | 8
+	{11, 0},         // [A] Truck to the lock up | 9
+	{12, 0},{12, 1},{11, 2}, // Stop the truck | 10 - 12
+		             // Find the clue
+	{14, 0},         // Escape to ferry | 13
+	{14, 0},         // To the docks | 14
+			         // Back to Jones
+	{15, 0},{16, 1},{16, 2},{18, 3},{18, 4}, // Tail Jericho | 15 - 19
+			         // Pursue Jericho
+	{11, 0},         // Escape the Brazilians | 20
+	{11, 0},         // Casino Getaway | 21
+	{16, 0},{11, 1}, // Beat the train | 22 - 23
+	{20, 0},{12, 1},{13, 2}, // Car Bomb | 24 - 26
+	{21, 0},{31, 1}, // Car Bomb Getaway | 27 - 28
+	{31, 0},{11, 1}, // Bank Job | 29 - 30
+	                 // Steal the ambulance
+	{23, 0},{24, 1}, // Stake out | 31 - 32
+	{55, 0},         // [A] Steal the keys | 33
+	{26, 0},{27, 1},{28, 2}, // C4 Deal | 34 - 36
+	{34, 0},{29, 1},{29, 2},{20, 3}, // Destroy the yard | 37 - 40
+	                 // Bus Crush
+	{31, 0},{11, 1}, // Steal the cop car | 41 - 42
+	{31, 0},{33, 1}, // Caine's Cash | 43 - 44
+	                 // Save Jones
+	{34, 0},{36, 1},{29, 2},{29, 3},{20, 4}, // Boat jump | 45 - 49
+									 // Lose the cops
+									 // Jones in trouble
+									 // Chase the gun man
+	{37, 0},{38, 1},				 // Lenny Escaping | 50 - 51
+	{39, 0},						 // Lenny Gets Caught | 52
+									 // Red River
+							    	 // Chauffer the Wise Guys
+					                 // Change of Plans
+	{34, 0},{29, 1},{29, 2},{20, 3}, // Damage Control | 53 - 56
+									 // Escape Rio
+									 // missionstarts end | 57
 };
 
 xa_request xa_data[26] = {
@@ -217,7 +212,7 @@ void InitializeCutsceneSound(int cutscene)
 
 	cutscene_timer = 0;
 	i = 0;
-	while (i < 8)
+	while (i < 16)
 	{
 		force_idle[i] = -1;
 		force_siren[i++] = 0;
@@ -243,6 +238,12 @@ void DoCutsceneSound(void)
 				force_idle[1] = -1;
 			else
 				force_idle[1] = 0;
+
+			if (cutscene_timer == 210)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 2500, 4068);
+
+			if (cutscene_timer == 225)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 3, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 7500, 4068);
 			break;
 		case 5:
 			if (gInGameCutsceneID != 0)
@@ -278,6 +279,25 @@ void DoCutsceneSound(void)
 
 			force_idle[1] = 0;
 			break;
+
+		case 9:
+			if (gInGameCutsceneID == 1)
+			{
+				if (cutscene_timer == 150 || cutscene_timer == 160)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 4000, 4068);
+
+				if (cutscene_timer == 165 || cutscene_timer == 175)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 3, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 4000, 4068);
+			}
+			break;
+
+		case 12:
+			if (cutscene_timer == 150)
+				force_siren[1] = 1;
+
+			if (cutscene_timer == 180)
+				force_siren[2] = 1;
+			break;
 		case 18:
 			if (gInGameCutsceneID == 0)
 			{
@@ -288,20 +308,53 @@ void DoCutsceneSound(void)
 					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[2].hd.where.t[0], -car_data[2].hd.where.t[1], car_data[2].hd.where.t[2], -2500, 3072);
 			}
 		
-			if (gInGameCutsceneID == 1 && cutscene_timer == 6)
+			if (gInGameCutsceneID == 1)
 			{
-				PrepareXA();
+				if (cutscene_timer == 6)
+					PrepareXA();
+
+				if (cutscene_timer == 471)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 4000, 4068);
+
+				if (cutscene_timer == 486)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 3, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], 4000, 4068);
 			}
 
 			break;
 		case 21:
 			if (gInGameCutsceneID == 0)
 				jericho_in_back = 1;
-
 			break;
+
+		case 23:
+			if (cutscene_timer == 416)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[2].hd.where.t[0], -car_data[2].hd.where.t[1], car_data[2].hd.where.t[2], -500, 4068);
+
+			if (cutscene_timer == 431)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 3, car_data[2].hd.where.t[0], -car_data[2].hd.where.t[1], car_data[2].hd.where.t[2], -500, 4068);
+			break;
+
+		case 24:
+			if (cutscene_timer == 250)
+				force_siren[2] = 1;
+
+			if (cutscene_timer == 255)
+				force_siren[3] = 1;
+
+			if (cutscene_timer == 370)
+				Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, 0, car_data[2].hd.where.t[0], -car_data[2].hd.where.t[1], car_data[2].hd.where.t[2], 8000, 4068);
+			break;
+
 		case 25:
 			if (gInGameCutsceneID == 1)
+			{
 				jericho_in_back = gInGameCutsceneID;
+
+				force_siren[3] = 1;
+
+				if (cutscene_timer == 3)
+				force_siren[4] = 1;
+			}
 
 			break;
 		case 26:
@@ -318,13 +371,25 @@ void DoCutsceneSound(void)
 			if (cutscene_timer == 460)
 			{
 				Start3DTrackingSound(-1, SOUND_BANK_MISSION, GetMissionSound(24), (VECTOR*)car_data[2].hd.where.t, NULL);
-				force_siren[7] = 1;
-				force_siren[6] = 1;
-				force_siren[5] = 1;
-				force_siren[4] = 1;
-				force_siren[3] = 1;
 				force_siren[2] = 1;
 			}
+
+			if (cutscene_timer == 463)
+				force_siren[3] = 1;
+
+
+			if (cutscene_timer == 641)
+				force_siren[4] = 1;
+
+			if (cutscene_timer == 644)
+				force_siren[5] = 1;
+
+			if (cutscene_timer == 647)
+				force_siren[6] = 1;
+
+			if (cutscene_timer == 650)
+				force_siren[7] = 1;
+
 
 			if (cutscene_timer == 510)
 				MissionSay(23);
@@ -353,6 +418,12 @@ void DoCutsceneSound(void)
 					force_siren[3] = 0;
 				else
 					force_siren[3] = 1;
+
+				if (cutscene_timer == 910) //[A]
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, 1, 159291, -600, 733452, 10000, 3072);
+
+				if (cutscene_timer == 915) //[A]
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, 2, 159291, -600, 733452, 10000, 4096);
 			}
 			break;
 		case 33:
@@ -362,12 +433,160 @@ void DoCutsceneSound(void)
 			if (cutscene_timer == 6)
 				PrepareXA();
 
-			if (cutscene_timer == 960)
+			if (cutscene_timer == 880)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[4].hd.where.t[0], -car_data[4].hd.where.t[1], car_data[4].hd.where.t[2], 2500, 3072);
+
+			if (cutscene_timer == 900)
 				SetEnvSndVol(rio_alarm, 3000);
 
-			force_idle[1] = 0;
-			break;
+			if (cutscene_timer == 920)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[3].hd.where.t[0], -car_data[3].hd.where.t[1], car_data[3].hd.where.t[2], 2500, 3072);
 
+			//force_idle[1] = 0;
+			break;
+		case 36:
+			force_siren[1] = 1;
+
+			if (cutscene_timer == 7)
+				force_siren[2] = 1;
+
+			force_idle[1] = 0;
+			force_idle[2] = 0;
+			break;
+		case 37:
+			if (cutscene_timer == 375)
+				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -2500, 3072);
+			break;
+		case 41: // [A] Red River
+			if (gInGameCutsceneID == 0)
+			{
+				if (cutscene_timer == 345)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -2500, 3072);
+			}
+			break;
+		case 43:
+			if (cutscene_timer == 150)
+			{
+				force_siren[1] = 1;
+			}
+
+			if (cutscene_timer == 160)
+			{
+				force_siren[4] = 1;
+				force_siren[3] = 1;
+				force_siren[2] = 1;
+			}
+			break;
+		case 44:
+			if (gInGameCutsceneID == 0)
+			{
+				if (cutscene_timer == 1)
+				{
+					TriggerEvent(12);
+					TriggerEvent(13);
+					TriggerEvent(14);
+					TriggerEvent(15);
+				}
+
+				if (cutscene_timer == 110)
+				{
+					TriggerEvent(11);
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(34), -115450, -276, 314907, -1000, 0x1000);
+				}
+
+				if (cutscene_timer == 170)
+				{
+					TriggerEvent(10);
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(34), -115450, -250, 319031, -1000, 0x1000);
+				}
+
+				// Event 15
+				if (cutscene_timer == 15 || cutscene_timer == 45 || cutscene_timer == 75 || cutscene_timer == 85 || cutscene_timer == 135 || cutscene_timer == 165
+					|| cutscene_timer == 195 || cutscene_timer == 225 || cutscene_timer == 255 || cutscene_timer == 285 || cutscene_timer == 315 || cutscene_timer == 345 
+					|| cutscene_timer == 375 || cutscene_timer == 405 || cutscene_timer == 435)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -274, 298513, -1500, 4096);
+
+				// Event 14
+				if (cutscene_timer == 10 || cutscene_timer == 40 || cutscene_timer == 70 || cutscene_timer == 80 || cutscene_timer == 130 || cutscene_timer == 160
+					|| cutscene_timer == 190 || cutscene_timer == 220 || cutscene_timer == 250 || cutscene_timer == 280 || cutscene_timer == 310 || cutscene_timer == 340 
+					|| cutscene_timer == 370 || cutscene_timer == 400 || cutscene_timer == 430)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 302627, -1500, 4096);
+
+				// Event 13
+				if (cutscene_timer == 5 || cutscene_timer == 35 || cutscene_timer == 65 || cutscene_timer == 95 || cutscene_timer == 125 || cutscene_timer == 155
+					|| cutscene_timer == 185 || cutscene_timer == 215 || cutscene_timer == 245 || cutscene_timer == 275 || cutscene_timer == 305 || cutscene_timer == 335 
+					|| cutscene_timer == 365 || cutscene_timer == 395 || cutscene_timer == 425)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -275, 306713, -1500, 4096);
+
+				// Event 12
+				if (cutscene_timer == 0 || cutscene_timer == 30 || cutscene_timer == 60 || cutscene_timer == 90 || cutscene_timer == 120 || cutscene_timer == 150
+					|| cutscene_timer == 180 || cutscene_timer == 210 || cutscene_timer == 240 || cutscene_timer == 270 || cutscene_timer == 300 || cutscene_timer == 330 
+					|| cutscene_timer == 360 || cutscene_timer == 390 || cutscene_timer == 420)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 310882, -1500, 4096);
+
+				// Event 11
+				if (cutscene_timer == 145 || cutscene_timer == 175 || cutscene_timer == 205 || cutscene_timer == 235 || cutscene_timer == 265 || cutscene_timer == 295
+					|| cutscene_timer == 325 || cutscene_timer == 355 || cutscene_timer == 385 || cutscene_timer == 415)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -276, 314907, -1500, 4096);
+
+				// Event 10
+				if (cutscene_timer == 200 || cutscene_timer == 230 || cutscene_timer == 260 || cutscene_timer == 290 || cutscene_timer == 320 || cutscene_timer == 350
+					|| cutscene_timer == 380 || cutscene_timer == 410)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 319031, -1500, 4096);
+			}
+
+			if (gInGameCutsceneID == 1)
+			{
+				// Event 15
+				if (cutscene_timer == 25 || cutscene_timer == 55 || cutscene_timer == 85 || cutscene_timer == 115 || cutscene_timer == 145 || cutscene_timer == 175 
+					|| cutscene_timer == 205 || cutscene_timer == 235 || cutscene_timer == 265 || cutscene_timer == 295 || cutscene_timer == 325 || cutscene_timer == 355
+					|| cutscene_timer == 385 || cutscene_timer == 415 || cutscene_timer == 445)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -274, 298513, -1500, 4096);
+
+				// Event 14
+				if (cutscene_timer == 20 || cutscene_timer == 50 || cutscene_timer == 80 || cutscene_timer == 110 || cutscene_timer == 140 || cutscene_timer == 170 
+					|| cutscene_timer == 200 || cutscene_timer == 230 || cutscene_timer == 260 || cutscene_timer == 290 || cutscene_timer == 320 || cutscene_timer == 350
+					|| cutscene_timer == 380 || cutscene_timer == 410 || cutscene_timer == 440)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 302627, -1500, 4096);
+
+				// Event 13
+				if (cutscene_timer == 15 || cutscene_timer == 45 || cutscene_timer == 75 || cutscene_timer == 105 || cutscene_timer == 135 || cutscene_timer == 165 
+					|| cutscene_timer == 195 || cutscene_timer == 225 || cutscene_timer == 255 || cutscene_timer == 285 || cutscene_timer == 315 || cutscene_timer == 345
+					|| cutscene_timer == 375 || cutscene_timer == 405 || cutscene_timer == 435)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -275, 306713, -1500, 4096);
+
+				// Event 12
+				if (cutscene_timer == 10 || cutscene_timer == 40 || cutscene_timer == 70 || cutscene_timer == 100 || cutscene_timer == 130 || cutscene_timer == 160 
+					|| cutscene_timer == 190 || cutscene_timer == 220 || cutscene_timer == 250 || cutscene_timer == 280 || cutscene_timer == 310 || cutscene_timer == 340
+					|| cutscene_timer == 370 || cutscene_timer == 400 || cutscene_timer == 430)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 310882, -1500, 4096);
+
+				// Event 11
+				if (cutscene_timer == 5 || cutscene_timer == 35 || cutscene_timer == 65 || cutscene_timer == 95 || cutscene_timer == 125 || cutscene_timer == 155 
+					|| cutscene_timer == 185 || cutscene_timer == 215 || cutscene_timer == 245 || cutscene_timer == 275 || cutscene_timer == 305 || cutscene_timer == 335
+					|| cutscene_timer == 365 || cutscene_timer == 395 || cutscene_timer == 425)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -276, 314907, -1500, 4096);
+
+				// Event 10
+				if (cutscene_timer == 0 || cutscene_timer == 30 || cutscene_timer == 60 || cutscene_timer == 90 || cutscene_timer == 120 || cutscene_timer == 150 
+					|| cutscene_timer == 180 || cutscene_timer == 210 || cutscene_timer == 240 || cutscene_timer == 270 || cutscene_timer == 300 || cutscene_timer == 330
+					|| cutscene_timer == 360 || cutscene_timer == 390 || cutscene_timer == 420)
+					Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), -115450, -250, 319031, -1500, 4096);
+
+				if (cutscene_timer == 190)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[5].hd.where.t[0], -car_data[5].hd.where.t[1], car_data[5].hd.where.t[2], 2500, 3072);
+
+				if (cutscene_timer == 235)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[4].hd.where.t[0], -car_data[4].hd.where.t[1], car_data[4].hd.where.t[2], 2500, 3072);
+			}
+			break;
+			case 45:
+				if (cutscene_timer == 10)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -500, 4068);
+
+				if (cutscene_timer == 25)
+					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 3, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -500, 4068);
+				break;
 	}
 }
 
@@ -409,6 +628,10 @@ void InitializeMissionSound(void)
 		{
 			AddEnvSnd(3, 0x20, SOUND_BANK_MISSION, GetMissionSound(31), 3000, -37000, 270500, 0, 0);
 		}
+		else if (gCurrentMissionNumber - 54U < 2) // sounds for vegas train in take a ride
+		{
+			es_mobile[0] = AddEnvSnd(3, 0, SOUND_BANK_MISSION, 2, -10000, 0, 0, 0, 0);
+		}
 	}
 	else if (GameLevel == 3)
 	{
@@ -443,7 +666,26 @@ void DoMissionSound(void)
 
 	switch (gCurrentMissionNumber)
 	{
+		case 3: // [A] Jones speech
+			if (bodgevar == 0 && TargetComplete(&MissionTargets[2], 0))
+			{
+				channel = GetFreeChannel();
+
+				StartSound(channel, SOUND_BANK_MISSION, 8, 1000, 4096);
+
+				bodgevar = 1;
+			}
+			else if (bodgevar == 1 && (MainPlayer.playerType == PLAYER_TYPE_PEDESTRIAN) && TargetDistance(&MissionTargets[3], 0) < 4000)
+			{
+				channel = GetFreeChannel();
+
+				Start3DTrackingSound(channel, SOUND_BANK_MISSION, 7, (VECTOR*)car_data[0].hd.where.t, (LONGVECTOR3*)car_data[0].st.n.linearVelocity);
+				SetChannelVolume(channel, 7000, 10000);
+				bodgevar = 2;
+			}
+			break;
 		case 11:
+		case 12:
 		case 13:
 		case 20:
 			if (bodgevar == 1)
@@ -467,6 +709,22 @@ void DoMissionSound(void)
 				channel = GetFreeChannel();
 
 				Start3DSoundVolPitch(channel, SOUND_BANK_MISSION, GetMissionSound(11), pos[0], pos[1], pos[2], -1000, 4096);
+				bodgevar = 2;
+			}
+			else if (bodgevar == 3)
+			{
+				if (channel > -1)
+					StopChannel(channel);
+
+				bodgevar = 4;
+			}
+			break;
+		case 22:
+			if (bodgevar == 1)
+			{
+				channel = GetFreeChannel();
+
+				Start3DSoundVolPitch(channel, SOUND_BANK_MISSION, 1, pos[0], pos[1], pos[2], -1000, 4096);
 				bodgevar = 2;
 			}
 			else if (bodgevar == 3)
@@ -509,8 +767,6 @@ void DoMissionSound(void)
 				}
 			}
 			break;
-		case 24:
-			break;
 		case 25:
 			if (bodgevar == 1)
 			{
@@ -528,6 +784,18 @@ void DoMissionSound(void)
 				bodgevar = 4;
 			}
 			break;
+		case 28: // [A] Steal the keys
+			if (bodgevar == 0 && TargetComplete(&MissionTargets[2], 0))
+			{
+				channel = GetFreeChannel();
+
+				StartSound(channel, SOUND_BANK_MISSION, 0, -1000, 4096);
+
+				bodgevar = 1;
+			}
+			break;
+		case 29:
+			break;	
 		case 30:
 		{
 			VECTOR Q[3] = {
@@ -536,20 +804,20 @@ void DoMissionSound(void)
 				{-14380,-276,840579},
 			};
 
-			if (bodgevar > 0 && bodgevar < 4)
+			if (bodgevar > 24 && bodgevar < 28)
 			{
-				P = &Q[bodgevar - 1];
+				P = &Q[bodgevar - 25];
 
 				Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(34), P->vx, P->vy, P->vz, -1000, 0x1000);
 
 				bodgevar += 4;
 			}
-			else if (bodgevar >= 5)
+			else if (bodgevar >= 29)
 			{
 				// bomb ticks
 				for (i = 0; i < 3; i++)
 				{
-					if ((bodgevar - 5) >= i)
+					if ((bodgevar - 29) >= i)
 					{
 						P = &Q[i];
 
@@ -588,6 +856,14 @@ void DoMissionSound(void)
 			}
 			break;
 		case 33:
+			if (bodgevar == 0 && TargetDistance(&MissionTargets[0], 0) < 500 && (MainPlayer.playerType == PLAYER_TYPE_PEDESTRIAN)) // [A] Tanner tell the limo driver to step out
+			{
+				channel = GetFreeChannel();
+
+				StartSound(channel, SOUND_BANK_MISSION, 1, 1000, 4096);
+				bodgevar = 1;
+			}
+
 			if (holdall == -1)
 			{
 				StartSound(2, SOUND_BANK_VOICES, 0, -10000, 0x81);
@@ -630,6 +906,14 @@ void DoMissionSound(void)
 			break;
 		}
 		case 39:
+			if (bodgevar == 0 && TargetComplete(&MissionTargets[3], 0)) // [A] Jericho tell player to move it
+			{
+				channel = GetFreeChannel();
+
+				StartSound(channel, SOUND_BANK_MISSION, 3, 3000, 4096);
+
+				bodgevar = 1;
+			}
 			if (holdall == -1)
 			{
 				for (i = 0; i < 16; i++)
@@ -684,17 +968,42 @@ void DoMissionSound(void)
 				}
 			}
 			break;
+		case 44:
+		{
+			VECTOR Q[6] = {
+				{-115450,-250,319031},
+				{-115450,-276,314907},
+				{-115450,-250,310882},
+				{-115450,-275,306713},
+				{-115450,-250,302627},
+				{-115450,-274,298513},
+			};
+
+			// bomb ticks
+			for (i = 0; i < 6; i++)
+			{
+				if ((bodgevar - 1) >= i && TargetActive(&MissionTargets[0], 0) && TargetDistance(&MissionTargets[0], 0) < 22000)
+				{
+					P = &Q[i];
+
+					if ((Mission.timer[0].count / 3000) * 3000 == Mission.timer[0].count - (300 + 500 * i))
+						Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(20), P->vx, P->vy, P->vz, -1500, 4096 - Mission.timer[0].count / 750);
+				}
+			}
+
+		break;
+		}
 		case 52:	// Havana sounds
 		case 53:
-			if (bodgevar == 1)
+			if (bodgevar > 0 && bodgevar <= 2)
 			{
-				channel = GetFreeChannel();
-				Start3DSoundVolPitch(channel, SOUND_BANK_MISSION, 0, pos[0], pos[1], pos[2], -1000, 4096);
-				bodgevar = 2;
-			}
-			else if(bodgevar == 2)
-			{
-				if(channel > -1)
+				// garage door sound or elevator
+				if(channel == -1)
+				{
+					channel = GetFreeChannel();
+					Start3DSoundVolPitch(channel, SOUND_BANK_MISSION, 2 - bodgevar, pos[0], pos[1], pos[2], -1000, 4096);
+				}
+				else
 					SetChannelPosition3(channel, (VECTOR*)pos, NULL, -1000, 4096, 0 );
 			}
 			else if (bodgevar == 3)
@@ -746,6 +1055,18 @@ void DoMissionSound(void)
 			}
 			break;
 	}
+
+	if (MissionHeader->type & 4)
+	{
+		if (g321GoDelay == 1 || g321GoDelay == 32 || g321GoDelay == 64)
+		{
+			channel = GetFreeChannel();
+
+			StartSound(channel, SOUND_BANK_MISSION, 0, -1000, 4096);
+		}
+		else if (g321GoDelay == 95)
+			StartSound(channel, SOUND_BANK_MISSION, 1, -1000, 4096);
+	}
 }
 
 // [D] [T]
@@ -777,7 +1098,6 @@ char SilenceThisCar(int car)
 			if (gInGameCutsceneID != 0)
 				return 0;
 
-			if (car == 1)
 				return 1;
 
 			break;
@@ -791,11 +1111,14 @@ char SilenceThisCar(int car)
 			if (car != 1)
 				return 0;
 
-			if (cutscene_timer < 35)
+			if (car == 1 && cutscene_timer < 35 || cutscene_timer > 210)
+				return 1;
+
+		case 3:
+			if (car == 2)
 				return 1;
 
 			return 0;
-		case 3:
 		case 25:
 			if (gInGameCutsceneID != 0)
 				return 0;
@@ -803,7 +1126,7 @@ char SilenceThisCar(int car)
 			if (car == 2)
 				return 1;
 
-			return 0;
+			return 1;
 		case 6:
 			if (gInGameCutsceneID == 0)
 			{
@@ -821,7 +1144,6 @@ char SilenceThisCar(int car)
 
 			return 0;
 		case 7:
-		case 19:
 		case 21:
 		case 28:
 		case 30:
@@ -838,16 +1160,24 @@ char SilenceThisCar(int car)
 				return 1;
 
 			return 0;
+
+		case 12:
+			if (gInGameCutsceneID != 1)
+				return 1;
+
 		case 16:
 			if (gInGameCutsceneID != 0)
 				return 0;
 
-			if (car != 1)
+			return 1;
+
+		case 19:
+			if (gInGameCutsceneID == 0 && car != 1)
 				return 1;
 
 			break;
 		case 18:
-			if (gInGameCutsceneID == 0 && car != 1)
+			if (gInGameCutsceneID == 0 && car != 1 && cutscene_timer <= 206)
 				return 1;
 
 			if (gInGameCutsceneID == 1 && car > 2)
@@ -876,6 +1206,27 @@ char SilenceThisCar(int car)
 				return 1;
 
 			return 0;
+
+		case 24:
+			if (gInGameCutsceneID != 0)
+				return 0;
+
+			if (gInGameCutsceneID == 0)
+			{
+				if (car - 1U > 2)
+					return 1;
+
+				// Make car in car bomb getaway damaged in cutscnee. Done this way since there is no cutscene flag for such a thing.
+				car_data[8].totalDamage = 65535;
+				car_data[8].ap.damage[0] = 4095;
+				car_data[8].ap.damage[1] = 4095;
+				car_data[8].ap.damage[2] = 4095;
+				car_data[8].ap.damage[3] = 4095;
+				car_data[8].ap.damage[4] = 4095;
+				car_data[8].ap.damage[5] = 4095;
+				car_data[8].ap.needsDenting = 1;
+			}
+
 		case 27:
 			if (gInGameCutsceneID != 0)
 				return 0;
@@ -896,16 +1247,29 @@ char SilenceThisCar(int car)
 
 			if (gInGameCutsceneID == 1)
 			{
-				if (car - 4U < 2)
+				if (car > 3)
 					return 1;
 
 				return 0;
 			}
 			break;
 		case 33:
-			if (gInGameCutsceneID == 1 && car != 1)
-				return 1;
+			if (gInGameCutsceneID == 1)
+			{
+				if (car == 4 && cutscene_timer < 880)
+					return 1;
 
+				if (car == 3 && cutscene_timer < 920)
+					return 1;
+
+				return 0;
+			}
+			break;
+		case 37:
+			if (cutscene_timer < 377)
+				return 1;
+			
+			return 0;
 			break;
 		case 38:
 			if (gInGameCutsceneID == 0)
@@ -917,9 +1281,42 @@ char SilenceThisCar(int car)
 			}
 
 			break;
+		case 34:
+		case 35:
 		case 39:
 			if (gInGameCutsceneID == 0)
 				return 1;
+
+		case 41: // [A] Red River
+			if (gInGameCutsceneID != 0)
+				return 0;
+
+			if (gInGameCutsceneID == 0 && car == 1 && cutscene_timer <= 345)
+				return 1;
+
+			if (car != 1)
+				return 1;
+
+			return 0;
+
+		case 42: // [A] Chauffer the wise guys
+			if (gInGameCutsceneID != 1)
+				return 1;
+
+		case 44: // [A] Damage Control
+			if (gInGameCutsceneID == 0)
+				return 1;
+
+			if (gInGameCutsceneID == 1)
+			{
+				if (car == 4 && cutscene_timer < 235)
+					return 1;
+
+				if (car == 5 && cutscene_timer < 190)
+					return 1;
+
+				return 0;
+			}
 	}
 
 	return 0;

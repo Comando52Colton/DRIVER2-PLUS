@@ -46,17 +46,14 @@ const short ChicagoBridgeRoads1[] = {
 	64,
 	63,
 	62,
-	61,
 	457,
 	458,
-	488,
 	-1,
 };
 
 const short ChicagoBridgeRoads2[] = {
 	336,
 	319,
-	297,
 	284,
 	260,
 	254,
@@ -76,6 +73,265 @@ const short ChicagoBridgeRoads3[] = {
 	-1,
 };
 
+const short ChicagoStraights1[] = {
+	61,
+	297,
+	488,
+	489,
+	516,
+	771,
+	777,
+	778,
+	-1,
+};  
+
+const short HavanaStraights1[] = {
+	13,
+	351,
+	352,
+	379,
+
+	// Ferry straights and Fort straights
+	14,
+	183,
+	194,
+	472,
+	592,
+
+	// Thin Havana roads. No parking.
+	170,
+	171,
+	172,
+	375,
+	380,
+
+	// Broken Havana Striaghts
+	593,
+	594,
+	595,
+	596,
+	597,
+	598,
+	599,
+	600,
+	601,
+	602,
+	603,
+	-1,
+};
+
+const short HavanaCurves1[] = {
+	16416,
+	16417,
+	16418,
+	16419,
+
+	// Ferry curve and Fort curve
+	16492,
+	16502,
+	-1,
+};
+
+const short HavanaJunctions1[] = {
+	8199,
+	8227,
+	8233,
+	8273,
+	8342,
+	8412,
+	8456,
+	8491,
+	8493,
+	8496,
+	8498,
+
+	// Junction connected to broken straights
+	8460,
+	-1,
+};
+
+const short VegasStraights1[] = {
+	463,
+	466,
+	467,
+	471,
+	472,
+	477,
+	485,
+	486,
+	509, // Fix striaght with wrong direction flagged.
+	-1,
+};
+
+const short VegasCurves1[] = {
+	// [A] Remove Parking on Ghost Town cruves.
+	16443,
+	16444,
+
+	16510,
+	16511,
+	16512,
+	16513,
+	16514,
+	16519,
+
+	// [A] Fixes broken curve in Lakeside
+	16525,
+	16530,
+	-1,
+};
+
+const short VegasJunctions1[] = { 
+	8317,
+	8320,
+	8329,
+	8337,
+	8341,
+	8343,
+	8344,
+	8348,
+	8349,
+	8350,
+	8351,
+	8352,
+	8353,
+	8354,
+	8356,
+	8357,
+	8366,
+	8367,
+	8369,
+	8370,
+	8371,
+	8372,
+	-1,
+};
+
+const short VegasJunctions2[] = {
+	8295,
+	8296,
+	8301,
+	8302,
+	8303,
+	8305,
+	8306,
+	8307,
+	8308,
+	8310,
+	8313,
+	8314,
+	8315,
+	8321,
+	8322,
+	8323,
+	8324,
+	8330,
+	8331,
+	8332,
+	8339,
+	-1,
+};
+
+const short VegasJunctions3[] = {
+	8263,
+	8362,
+	8363,
+	8364,
+	8365,
+	-1,
+};
+
+const short VegasJunctions4[] = {
+	8216,
+	8217,
+	8218,
+	8219,
+	8220,
+	8221,
+	8222,
+	8230,
+	8231,
+	8232,
+	8233,
+	8234,
+	8235,
+	8236,
+	8237,
+	8251,
+	8265,
+	8266,
+	8274,
+	8275,
+	8276,
+	8277,
+	8278,
+	8279,
+	8280,
+	8282,
+	8293,
+	8311,
+	8312,
+	-1,
+};
+
+const short VegasJunctions5[] = {
+	8210,
+	8226,
+	8227,
+	8228,
+	8229,
+	8240,
+	8241,
+	8242,
+	8243,
+	8258,
+	8260,
+	-1,
+};
+
+const short RioStraights1[] = {
+	271,
+	294,
+	295,
+	506,
+	507,
+	516,
+	535,
+	643,
+	644,
+	645,
+	646,
+
+	// Obelisk straights
+	20,
+	21,
+
+	// Thin Urca straights
+	285,
+	286,
+	514,
+
+	// [A] Fix broken straights at Mountain Pass under pass
+	462,
+	651,
+	652,
+
+	// [A] Fix broken straight at Mountain Pass
+	654,
+	-1,
+};
+
+const short RioCurves1[] = {
+	16399,
+	16451,
+	16452,
+	16453,
+	16527,
+	16528,
+	16529,
+	-1,
+};
+
 // [A] Chicago roads
 const short* ChicagoBridgeRoads[] = {
 	// Goose island
@@ -86,6 +342,55 @@ const short* ChicagoBridgeRoads[] = {
 
 	// Downtown 2
 	ChicagoBridgeRoads3,
+};
+
+const short* ChicagoStraights[] = {
+	ChicagoStraights1,
+};
+
+const short* HavanaStraights[] = {
+	HavanaStraights1,
+};
+
+const short* HavanaCurves[] = {
+	HavanaCurves1,
+};
+
+const short* HavanaJunctions[] = {
+	HavanaJunctions1,
+};
+
+const short* VegasStraights[] = {
+	VegasStraights1,
+};
+
+const short* VegasCurves[] = {
+	VegasCurves1,
+};
+
+const short* VegasJunctions[] = {
+	// Downtown
+	VegasJunctions1,
+	
+	// North Vegas
+	VegasJunctions2,
+
+	// Upper Strip
+	VegasJunctions3,
+
+	// Mid Strip
+	VegasJunctions4,
+
+	// Lower Strip
+	VegasJunctions5,
+};
+
+const short* RioStraights[] = {
+	RioStraights1,
+};
+
+const short* RioCurves[] = {
+	RioCurves1,
 };
 
 // [A] custom function for working with roads in very optimized way
@@ -171,23 +476,43 @@ void ProcessStraightsDriver2Lump(char *lump_file, int lump_size)
 	Getlong((char *)&NumDriver2Straights, lump_file);
 	Driver2StraightsPtr = (DRIVER2_STRAIGHT *)(lump_file + 4);
 
-	// [A] patch Chicago & Vegas roads
-	if (GameLevel == 0 && gDisableChicagoBridges)
+	// [A] patch Driver 2 roads
+	if (GameLevel == 0)
 	{
 		DRIVER2_STRAIGHT* str;
 		int grp, i, j;
 		int numLanes;
-
-		for (grp = 0; grp < 3; grp++)
+		if (gDisableChicagoBridges)
 		{
-			// don't activate those roads in Caine's Compound
-			if(grp == 0 && gCurrentMissionNumber == 7)
-				continue;
-
-			i = 0;
-			while (ChicagoBridgeRoads[grp][i] >= 0)
+			for (grp = 0; grp < 3; grp++)
 			{
-				str = GET_STRAIGHT(ChicagoBridgeRoads[grp][i]);
+				// don't activate those roads in Caine's Compound
+				if (grp == 0 && gCurrentMissionNumber == 7)
+					continue;
+
+				i = 0;
+				while (ChicagoBridgeRoads[grp][i] >= 0)
+				{
+					str = GET_STRAIGHT(ChicagoBridgeRoads[grp][i]);
+					numLanes = ROAD_LANES_COUNT(str);
+
+					for (j = 0; j < numLanes; j++)
+					{
+						if ((numLanes & 1) && j == numLanes / 2)
+							continue;
+
+						str->AILanes |= 1 << j;
+					}
+					i++;
+				}
+			}
+		}
+		for (grp = 0; grp < 1; grp++) // [A] always allow cars on bridges that don't raise
+		{
+			i = 0;
+			while (ChicagoStraights[grp][i] >= 0)
+			{
+				str = GET_STRAIGHT(ChicagoStraights[grp][i]);
 				numLanes = ROAD_LANES_COUNT(str);
 
 				for (j = 0; j < numLanes; j++)
@@ -201,15 +526,149 @@ void ProcessStraightsDriver2Lump(char *lump_file, int lump_size)
 			}
 		}
 	}
+	else if (GameLevel == 1)
+	{
+		DRIVER2_STRAIGHT* str;
+		int grp, i, j;
+		int numLanes;
+
+		for (grp = 0; grp < 1; grp++)
+		{
+
+			i = 0;
+			while (HavanaStraights[grp][i] >= 0)
+			{
+				str = GET_STRAIGHT(HavanaStraights[grp][i]);
+				numLanes = ROAD_LANES_COUNT(str);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					if (HavanaStraights[grp][i] != 14 && HavanaStraights[grp][i] != 183 && HavanaStraights[grp][i] != 194 && HavanaStraights[grp][i] != 472 &&
+						HavanaStraights[grp][i] != 592)
+						str->AILanes |= 1 << j;
+
+					if (HavanaStraights[grp][i] == 472 || HavanaStraights[grp][i] == 592)
+						str->LaneDirs = 0x0;
+
+					if (HavanaStraights[grp][i] == 183)
+						str->AILanes = 0x1;
+
+					if (HavanaStraights[grp][i] == 194)
+						str->AILanes = 0x2;
+
+					if (HavanaStraights[grp][i] - 170U > 3 && HavanaStraights[grp][i] != 375 && HavanaStraights[grp][i] != 380)
+					{
+						str->NumLanes |= 0x40;
+						str->NumLanes |= 0x80;
+					}
+					else
+						str->LaneDirs |= 0xFF;
+
+					if (HavanaStraights[grp][i] == 593)
+					{
+						str->LaneDirs = 0x2;
+						str->length = 18432;
+						str->ConnectIdx[0] = 8460;
+						str->ConnectIdx[1] = 8460;
+						str->Midx = 281088;
+					}
+
+					if (HavanaStraights[grp][i] - 594U < 10)
+					{
+						str->AILanes = 0x0;
+						str->NumLanes = 0x00;
+						str->ConnectIdx[0] = -1;
+						str->ConnectIdx[3] = -1;
+					}
+				}
+				i++;
+			}
+		}		
+	}
 	else if (GameLevel == 2)
 	{
 #if ENABLE_GAME_FIXES
-		int i;
 		DRIVER2_STRAIGHT* str;
 
 		Driver2StraightsPtr[348].ConnectIdx[2] = 8244;
 		Driver2StraightsPtr[348].ConnectIdx[3] = 351;
 #endif
+
+		int grp, i, j;
+		int numLanes;
+
+		for (grp = 0; grp < 1; grp++)
+		{
+
+			i = 0;
+			while (VegasStraights[grp][i] >= 0)
+			{
+				str = GET_STRAIGHT(VegasStraights[grp][i]);
+				numLanes = ROAD_LANES_COUNT(str);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					if (VegasStraights[grp][i] != 463 && VegasStraights[grp][i] != 467 && VegasStraights[grp][i] != 472 && VegasStraights[grp][i] != 486)
+						str->NumLanes |= 0x40;
+					else
+						str->NumLanes |= 0x80;
+
+					if (VegasStraights[grp][i] - 466U < 2 || VegasStraights[grp][i] == 477 || VegasStraights[grp][i] - 485U < 2)
+						str->LaneDirs = ~str->LaneDirs;
+
+					if (VegasStraights[grp][i] == 509)
+						str->LaneDirs = 0x2;
+				}
+				i++;
+			}
+		}
+	}
+	else
+	{
+		DRIVER2_STRAIGHT* str;
+		int grp, i, j;
+		int numLanes;
+		int d;
+
+		for (grp = 0; grp < 1; grp++)
+		{
+
+			i = 0;
+			while (RioStraights[grp][i] >= 0)
+			{
+				str = GET_STRAIGHT(RioStraights[grp][i]);
+				numLanes = ROAD_LANES_COUNT(str);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					if (RioStraights[grp][i] != 21 && RioStraights[grp][i] != 285 && RioStraights[grp][i] != 286 && RioStraights[grp][i] != 514)
+						str->AILanes |= 1 << j;
+
+					if (RioStraights[grp][i] == 654)
+						str->LaneDirs = 0x1;
+
+					if (RioStraights[grp][i] - 285U < 2 || RioStraights[grp][i] == 514)
+						str->NumLanes |= 0x40;
+
+					if (RioStraights[grp][i] == 20)
+						str->AILanes = 0x2;
+
+					if (RioStraights[grp][i] == 21)
+					{
+						str->AILanes = 0x1;
+						str->NumLanes |= 0x40;
+						str->NumLanes |= 0x80;
+					}
+
+					//if (RioStraights[grp][i] == 462 || RioStraights[grp][i] - 651U < 2)
+					//{
+						//str->LaneDirs = ROAD_LANE_DIRECTION_BIT(str, 3);
+					//}
+
+				}
+				i++;
+			}
+		}
 	}
 }
 
@@ -218,8 +677,96 @@ void ProcessCurvesDriver2Lump(char *lump_file, int lump_size)
 {
 	Getlong((char *)&NumDriver2Curves, lump_file);
 	Driver2CurvesPtr = (DRIVER2_CURVE *)(lump_file + 4);
-}
 
+	if (GameLevel == 1)
+	{
+		DRIVER2_CURVE* crv;
+		int grp, i, j;
+		int numLanes;
+		for (grp = 0; grp < 1; grp++)
+		{
+			i = 0;
+			while (HavanaCurves[grp][i] >= 0)
+			{
+				crv = GET_CURVE(HavanaCurves[grp][i]);
+				numLanes = ROAD_LANES_COUNT(crv);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					crv->NumLanes |= 0x40;
+					crv->NumLanes |= 0x80;
+
+					if (HavanaCurves[grp][i] != 16492 && HavanaCurves[grp][i] != 16502)
+						crv->AILanes |= 1 << j;
+
+					if (HavanaCurves[grp][i] == 16492)
+						crv->AILanes = 0x2;
+				}
+				i++;
+			}
+		}
+	}
+	else if (GameLevel == 2)
+	{
+		DRIVER2_CURVE* crv;
+		int grp, i, j;
+		int numLanes;
+		for (grp = 0; grp < 1; grp++)
+		{
+			i = 0;
+			while (VegasCurves[grp][i] >= 0)
+			{
+				crv = GET_CURVE(VegasCurves[grp][i]);
+				numLanes = ROAD_LANES_COUNT(crv);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					if (VegasCurves[grp][i] - 16443U < 2)
+					{
+						crv->NumLanes &= ~(0x40 | 0x80);
+					}
+
+					if (VegasCurves[grp][i] - 16511U > 2 && VegasCurves[grp][i] != 16519)
+						crv->LaneDirs = ~crv->LaneDirs;
+
+					if (VegasCurves[grp][i] == 16513)
+						crv->LaneDirs = 0x0;
+
+					if (VegasCurves[grp][i] == 16530)
+						crv->LaneDirs = 0x1;
+
+					if (VegasCurves[grp][i] == 16513 || VegasCurves[grp][i] == 16525)
+						crv->NumLanes |= 0x40;
+					else if (VegasCurves[grp][i] - 16443U > 2)
+						crv->NumLanes |= 0x80;
+				}
+				i++;
+			}
+		}
+	}
+	else if (GameLevel == 3)
+	{
+		DRIVER2_CURVE* crv;
+		int grp, i, j;
+		int numLanes;
+		for (grp = 0; grp < 1; grp++)
+		{
+			i = 0;
+			while (RioCurves[grp][i] >= 0)
+			{
+				crv = GET_CURVE(RioCurves[grp][i]);
+				numLanes = ROAD_LANES_COUNT(crv);
+
+				for (j = 0; j < numLanes; j++)
+				{
+					crv->AILanes |= 1 << j;
+				}
+				i++;
+			}
+		}
+	}
+}
+    
 // [D] [T]
 void ProcessJunctionsDriver2Lump(char *lump_file, int lump_size, int fix)
 {
@@ -249,11 +796,47 @@ void ProcessJunctionsDriver2Lump(char *lump_file, int lump_size, int fix)
 		}
 	}
 
-	// [A] patch Vegas roads
-	if (GameLevel == 2)
+	if (GameLevel == 1)
 	{
+		DRIVER2_JUNCTION* jnc;
+		int grp, i, j;
+		int numLanes;
+		for (grp = 0; grp < 1; grp++)
+		{
+			i = 0;
+			while (HavanaJunctions[grp][i] >= 0)
+			{
+				jnc = GET_JUNCTION(HavanaJunctions[grp][i]);
+
+				if (HavanaJunctions[grp][i] != 8460)
+					jnc->flags |= 0x1;
+				else
+					jnc->ExitIdx[3] = 593;
+
+				i++;
+			}
+		}
+	}
+	else if (GameLevel == 2)
+	{
+		// [A] patch Vegas roads
 		Driver2JunctionsPtr[8244 & 0x1fff].ExitIdx[1] = 348;
 		Driver2JunctionsPtr[8244 & 0x1fff].ExitIdx[3] = 347;
+
+		DRIVER2_JUNCTION* jnc;
+		int grp, i, j;
+		int numLanes;
+		for (grp = 0; grp < 5; grp++)
+		{
+			i = 0;
+			while (VegasJunctions[grp][i] >= 0)
+			{
+				jnc = GET_JUNCTION(VegasJunctions[grp][i]);
+
+				jnc->flags |= 0x1;
+				i++;
+			}
+		}
 	}
 }
 

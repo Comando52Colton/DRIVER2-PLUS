@@ -13,6 +13,7 @@
 #include "sound.h"
 #include "felony.h"
 #include "shadow.h"
+#include "camera.h"
 
 PLAYER player[MAX_PLAYERS];
 
@@ -59,7 +60,7 @@ void InitPlayer(PLAYER *locPlayer, CAR_DATA *cp, char carCtrlType, int direction
 	else 
 	{
 		LPPEDESTRIAN pPlayerPed;
-		ActivatePlayerPedestrian(NULL, padid, direction, startPos, (PED_MODEL_TYPES)playerType);
+		ActivatePlayerPedestrian(NULL, padid, direction, palette & 255, startPos, (PED_MODEL_TYPES)playerType);
 
 		pPlayerPed = locPlayer->pPed;
 
@@ -68,7 +69,6 @@ void InitPlayer(PLAYER *locPlayer, CAR_DATA *cp, char carCtrlType, int direction
 		locPlayer->playerCarId = -1;
 		locPlayer->car_is_sounding = 2;
 		locPlayer->cameraView = 0;
-		
 		locPlayer->pos[1] = -pPlayerPed->position.vy;
 	}
 
@@ -120,7 +120,7 @@ void ChangeCarPlayerToPed(int playerID)
 	}
 
 	lcp->controlType = CONTROL_TYPE_CIV_AI;
-	lcp->wheel_angle = 0;
+	//lcp->wheel_angle = 0; [A] If this doesn't cause issues. Keep wheel angle when getting out.
 	lcp->ai.c.thrustState = CIV_AI_THRUST_STOP;
 	lcp->ai.c.ctrlState = CIV_AI_CTRL_EMPTY;
 
@@ -148,7 +148,7 @@ void ChangeCarPlayerToPed(int playerID)
 #if ENABLE_MISSION_FIXES
 	// [A] carry over felony from car to Tanner if cops see player
 	// don't clear player felony in Destroy the Yard
-	if (CopsCanSeePlayer || gCurrentMissionNumber == 30)
+	if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber == 30)
 		pedestrianFelony = lcp->felonyRating;
 	else
 #endif
@@ -232,7 +232,7 @@ void ChangePedPlayerToCar(int playerID, CAR_DATA *newCar)
 
 		// [A] carry over felony from Tanner to car if cops see player. Force in Destroy the yard
 #if ENABLE_MISSION_FIXES
-		if (CopsCanSeePlayer || gCurrentMissionNumber == 30)
+		if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber == 30)
 		{
 			if (newCar->felonyRating < pedestrianFelony)
 				newCar->felonyRating = pedestrianFelony;

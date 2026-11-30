@@ -75,7 +75,7 @@ void RestorePlayerPosition(SAVED_PLAYER_POS *data)
 	else 
 		PlayerStartInfo[0]->type = 2;
 
-	if (gCurrentMissionNumber != 16) 
+	if (gCurrentMissionNumber != 16 && gCurrentMissionNumber != 36) 
 	{
 		PlayerStartInfo[0]->position.vx = data->vx;
 		PlayerStartInfo[0]->position.vy = data->vy;
@@ -83,13 +83,16 @@ void RestorePlayerPosition(SAVED_PLAYER_POS *data)
 		PlayerStartInfo[0]->rotation = data->direction & 0xfff;
 	}
 
-	PlayerStartInfo[0]->totaldamage = data->totaldamage;
-	PlayerStartInfo[0]->damage[0] = data->damage[0];
-	PlayerStartInfo[0]->damage[1] = data->damage[1];
-	PlayerStartInfo[0]->damage[2] = data->damage[2];
-	PlayerStartInfo[0]->damage[3] = data->damage[3];
-	PlayerStartInfo[0]->damage[4] = data->damage[4];
-	PlayerStartInfo[0]->damage[5] = data->damage[5];
+	if (gCurrentMissionNumber != 46)
+	{
+		PlayerStartInfo[0]->totaldamage = data->totaldamage;
+		PlayerStartInfo[0]->damage[0] = data->damage[0];
+		PlayerStartInfo[0]->damage[1] = data->damage[1];
+		PlayerStartInfo[0]->damage[2] = data->damage[2];
+		PlayerStartInfo[0]->damage[3] = data->damage[3];
+		PlayerStartInfo[0]->damage[4] = data->damage[4];
+		PlayerStartInfo[0]->damage[5] = data->damage[5];
+	}
 
 	if (MainPlayer.playerCarId < 0)
 		pedestrianFelony = data->felony;
@@ -147,7 +150,7 @@ void RestoreCarPosition(SAVED_CAR_POS *data)
 	if(!data->active)
 		return;
 	
-	stream = &ReplayStreams[numPlayersToCreate];
+	stream = &ReplayStreams[15];
 
 	stream->InitialPadRecordBuffer = (PADRECORD*)ReplayStart;
 	stream->PadRecordBuffer = (PADRECORD*)ReplayStart;
@@ -166,10 +169,11 @@ void RestoreCarPosition(SAVED_CAR_POS *data)
 		playerStart = PlayerStartInfo[numPlayersToCreate];
 
 		playerStart->type = 3;
-		playerStart->controlType = CONTROL_TYPE_CUTSCENE;
+		//playerStart->controlType = CONTROL_TYPE_CUTSCENE; // Not Nessesary if the vehicle is already on fire.
 
 		// switch to first player
-		playerStart = PlayerStartInfo[0];
+		if (gCurrentMissionNumber != 45)
+			playerStart = PlayerStartInfo[0];
 
 		playerStart->type = 1;
 		playerStart->model = data->model;
@@ -220,7 +224,7 @@ void StoreEndData(void)
 
 	ClearMem((char*)&MissionEndData, sizeof(MissionEndData));
 	
-	if (gCurrentMissionNumber > 40)
+	if (gCurrentMissionNumber > 46)
 		return;
 
 	numStored = 0;
