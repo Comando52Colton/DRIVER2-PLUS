@@ -3186,8 +3186,13 @@ void SetMissionComplete(void)
 				return;
 			}
 
-			if (gFurthestMission < gCurrentMissionNumber)
-				gFurthestMission = gCurrentMissionNumber;
+			UpdateFurthestMission(gCurrentMissionNumber);
+
+		#ifndef PSX
+						// config.dat (which holds gFurthestMission) is otherwise only written on a clean 'Quit to system',
+						// so closing the window would lose the progress. Write it as soon as it changes.
+			SaveCurrentProfile(0);
+		#endif
 
 		default:
 			SetMissionMessage(MissionStrings + MissionHeader->msgComplete, 3, 2);

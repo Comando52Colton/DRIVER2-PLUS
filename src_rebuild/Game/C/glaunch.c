@@ -135,6 +135,64 @@ int gSubGameNumber = 0;
 int gMissionLadderPos = 0;
 int gFurthestMission = 0;
 
+#define LAST_STORY_MISSION	40	// missions 1-40 are numbered in story order, 41+ were inserted into the ladder
+
+// Position of a mission in the ladder (1-based). 0 if the mission is not on the ladder.
+// Unlike mission numbers, this is always in story order.
+int GetMissionOrder(int mission)
+{
+	int order = 0;
+
+	for (const MISSION_STEP* step = MissionLadder; step->flags != DML_CREDITS; step++)
+	{
+		if (step->flags != DML_MISSION)
+			continue;
+
+		order++;
+
+		if (step->data == mission)
+			return order;
+	}
+
+	return 0;
+}
+
+// Story-number equivalent of a mission: missions 1-40 return themselves, inserted missions (41+)
+// return the story mission they follow in the ladder (41 -> 0, 43 -> 8, 42 -> 24, 44 -> 26, 45 -> 38, 46 -> 40).
+// Use this to index tables that were built around the original 1-40 numbering (e.g. cutUnlock).
+int GetMissionProgress(int mission)
+{
+	int progress = 0;
+
+	for (const MISSION_STEP* step = MissionLadder; step->flags != DML_CREDITS; step++)
+	{
+		if (step->flags != DML_MISSION)
+			continue;
+
+		if (step->data <= LAST_STORY_MISSION)
+			progress = step->data;
+
+		if (step->data == mission)
+			return progress;
+	}
+
+	return 0;
+}
+
+// True if the player has completed 'mission' or anything after it in story order.
+// Replaces comparisons like (gFurthestMission >= N).
+int IsMissionReached(int mission)
+{
+	return GetMissionOrder(gFurthestMission) >= GetMissionOrder(mission);
+}
+
+// Only moves gFurthestMission forward if 'mission' is later in the story, not just a bigger number.
+void UpdateFurthestMission(int mission)
+{
+	if (GetMissionOrder(mission) > GetMissionOrder(gFurthestMission))
+		gFurthestMission = mission;
+}
+
 int gWantNight = 0;
 
 int gOldVibrationMode;
@@ -504,20 +562,19 @@ void GetRandomChase(void)
 // [D] [T]
 int FindPrevMissionFromLadderPos(int pos)
 {
-	MISSION_STEP* step = &MissionLadder[pos];
-	while (pos-- > 0)
+			// gMissionLadderPos points at the step AFTER the last launched mission, so start one step back.
+			// Starting at 'pos' would count the next mission as completed when two missions are back to back
+			// in the ladder (e.g. 8 -> 43 -> 9).
+	while (--pos >= 0)
 	{
-		if (step->flags == 2)
+		const MISSION_STEP * step = &MissionLadder[pos];
+		
+		if (step->flags == DML_MISSION)
 		{
-			int mission = step->data;
-
-			if (gFurthestMission < mission)
-				gFurthestMission = mission;
+			UpdateFurthestMission(step->data);
 
 			return 1;
 		}
-
-		step--;
 	}
 
 	return 0;

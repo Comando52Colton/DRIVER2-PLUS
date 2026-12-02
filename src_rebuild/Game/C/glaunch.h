@@ -14,6 +14,12 @@ extern int gHaveStoredData;
 
 extern int gMissionLadderPos;
 extern int gFurthestMission;
+
+// gFurthestMission holds a mission NUMBER, but progress must be judged by position in MissionLadder
+extern int GetMissionOrder(int mission);		// 1-based position in the ladder, 0 if not on it
+extern int GetMissionProgress(int mission);		// original story number (1-40) this mission sits after
+extern int IsMissionReached(int mission);		// has the player got as far as 'mission' in story order?
+extern void UpdateFurthestMission(int mission);
 extern int gWantNight;
 
 extern int lead_car;

@@ -1075,7 +1075,7 @@ void DrawScreen(PSXSCREEN *pScr)
 	{
 		GetTimeStamp(version_info);
 
-		if (iScreenSelect == SCREEN_CUTCITY && (gFurthestMission < 45))
+		if (iScreenSelect == SCREEN_CUTCITY && !IsMissionReached(46))
 		{
 			// hide the Director's Cut button
 			numBtnsToDraw = pScr->numButtons - 1;
@@ -2258,7 +2258,7 @@ int CarSelectScreen(int bSetup)
 		}
 
 		// setup unlockable cars
-		if (gFurthestMission > 45 && NumPlayers == 1)
+		if (IsMissionReached(46) && NumPlayers == 1)
 		{
 			for (int i = 4; i < 9; i++)
 			{
@@ -2283,7 +2283,7 @@ int CarSelectScreen(int bSetup)
 			for (int i = 4; i < 9; i++)
 			{
 				// unlock the cop car only
-				int unlocked = (i == 4) && gFurthestMission > 45;
+				int unlocked = (i == 4) && IsMissionReached(46);
 
 				CarAvailability[0][i] = unlocked; 
 				CarAvailability[1][i] = unlocked;
@@ -2519,7 +2519,7 @@ int MissionSelectScreen(int bSetup)
 
 		for (i = 0; (i < 4) && !done; i++)
 		{
-			if (botch[currMission + i].missNum > gFurthestMission ||
+			if (!IsMissionReached(botch[currMission + i].missNum) ||
 				currMission + i >= minmaxSelections[currCity][1] ||
 				currMission + i > 45) 
 			{
@@ -2580,7 +2580,7 @@ int MissionSelectScreen(int bSetup)
 		}
 
 		if (usedB == 4 &&
-			botch[currMission + 4].missNum <= gFurthestMission &&
+			IsMissionReached(botch[currMission + 4].missNum) &&
 			currMission + 4 != minmaxSelections[currCity][1])
 		{
 			bN = true;
@@ -2677,7 +2677,7 @@ int MissionSelectScreen(int bSetup)
 		{
 			i += 4;
 
-			if (i > minmaxSelections[currCity][1] || i > gFurthestMission)
+			if (i > minmaxSelections[currCity][1] || !IsMissionReached(botch[i].missNum))
 				return 0;
 		}
 		else
@@ -2732,21 +2732,21 @@ int MissionCityScreen(int bSetup)
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 10)
+		else if (!IsMissionReached(10))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 19);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 21)
+		else if (!IsMissionReached(21))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 19);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 19);
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 31)
+		else if (!IsMissionReached(31))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 19);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 19);
@@ -2877,8 +2877,8 @@ int CutSceneSelectScreen(int bSetup)
 			{
 				cutSelection = CutAmounts[currCity + 1] - 1;
 
-				if (cutUnlock[gFurthestMission] < CutAmounts[currCity + 1] - 1 + CutAmountsTotal[currCity] + 1)
-					cutSelection = cutUnlock[gFurthestMission];
+				if (cutUnlock[GetMissionProgress(gFurthestMission)] < CutAmounts[currCity + 1] - 1 + CutAmountsTotal[currCity] + 1)
+					cutSelection = cutUnlock[GetMissionProgress(gFurthestMission)];
 			}
 			else
 			{
@@ -2902,7 +2902,7 @@ int CutSceneSelectScreen(int bSetup)
 				return 1;
 			}
 
-			if (cutSelection == CutAmounts[currCity + 1] - 1 || cutUnlock[gFurthestMission] <= cutSelection + CutAmountsTotal[currCity] + 1)
+			if (cutSelection == CutAmounts[currCity + 1] - 1 || cutUnlock[GetMissionProgress(gFurthestMission)] <= cutSelection + CutAmountsTotal[currCity] + 1)
 			{
 				cutSelection = 0;
 			}
@@ -2978,21 +2978,21 @@ int CutSceneCitySelectScreen(int bSetup)
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 10)
+		else if (!IsMissionReached(10))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 21)
+		else if (!IsMissionReached(21))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 		}
-		else if (gFurthestMission < 31) 
+		else if (!IsMissionReached(31)) 
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
@@ -3006,7 +3006,7 @@ int CutSceneCitySelectScreen(int bSetup)
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 22);
 
-			if (gFurthestMission > 45)
+			if (IsMissionReached(46))
 			{
 				pCurrScreen->buttons[0].u = 5;
 				pCurrScreen->buttons[3].d = 5;
@@ -3456,10 +3456,10 @@ int CityCutOffScreen(int bSetup)
 {
 	if (bSetup)
 	{
-		if (gFurthestMission < 20)
+		if (!IsMissionReached(20))
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 
-		if (gFurthestMission < 29)
+		if (!IsMissionReached(29))
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 
 #ifndef PSX
@@ -3631,7 +3631,7 @@ int CheatScreen(int bSetup)
 		return 0;
 	}
 
-	if (gFurthestMission > 45) 
+	if (IsMissionReached(46)) 
 		numOpen = 4 + ENABLE_BONUS_CONTENT * 2;	// [A] now 5 elements as "Bonus gallery" is open
 	else 
 		numOpen = AvailableCheats.cheat1 + AvailableCheats.cheat2 + AvailableCheats.cheat3 + AvailableCheats.cheat4;
@@ -3669,7 +3669,7 @@ int CheatScreen(int bSetup)
 
 	for (i = 0; i < 6; i++)
 	{
-		if (evilRuss[i] || gFurthestMission > 45)
+		if (evilRuss[i] || IsMissionReached(46))
 		{
 			sprintf(pCurrScreen->buttons[i].Name, GET_GAME_TXT(cheatText[i + 1]));
 			cheatOn[k++] = i;
