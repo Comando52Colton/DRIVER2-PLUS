@@ -2971,7 +2971,7 @@ int CutSceneCitySelectScreen(int bSetup)
 		pCurrScreen->buttons[0].u = 4;
 		pCurrScreen->buttons[3].d = 1;
 
-		if (gFurthestMission == 0) 
+		if (!IsMissionReached(1))
 		{
 			pCurrScreen->buttons[0].action = FE_MAKEVAR(BTN_DISABLED, 0);
 			pCurrScreen->buttons[1].action = FE_MAKEVAR(BTN_DISABLED, 0);
@@ -3459,7 +3459,7 @@ int CityCutOffScreen(int bSetup)
 		if (!IsMissionReached(20))
 			pCurrScreen->buttons[2].action = FE_MAKEVAR(BTN_DISABLED, 0);
 
-		if (!IsMissionReached(29))
+		if (!IsMissionReached(30))
 			pCurrScreen->buttons[3].action = FE_MAKEVAR(BTN_DISABLED, 0);
 
 #ifndef PSX

@@ -148,7 +148,7 @@ void ChangeCarPlayerToPed(int playerID)
 #if ENABLE_MISSION_FIXES
 	// [A] carry over felony from car to Tanner if cops see player
 	// don't clear player felony in Destroy the Yard
-	if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber == 30)
+	if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber - 30U < 2)
 		pedestrianFelony = lcp->felonyRating;
 	else
 #endif
@@ -232,7 +232,7 @@ void ChangePedPlayerToCar(int playerID, CAR_DATA *newCar)
 
 		// [A] carry over felony from Tanner to car if cops see player. Force in Destroy the yard
 #if ENABLE_MISSION_FIXES
-		if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber == 30)
+		if (CopsCanSeePlayer || gCurrentMissionNumber == 24 || gCurrentMissionNumber == 28 || gCurrentMissionNumber - 30U < 2)
 		{
 			if (newCar->felonyRating < pedestrianFelony)
 				newCar->felonyRating = pedestrianFelony;

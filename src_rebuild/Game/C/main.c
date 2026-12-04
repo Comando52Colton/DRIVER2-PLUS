@@ -1263,10 +1263,26 @@ void StepSim(void)
 		}
 	}
 
-	if (gCurrentMissionNumber == 16 && CameraCnt == 1)
+	if (gCurrentMissionNumber == 16 && CameraCnt == 1) // [A] Fix player height on the ferry now they are no longer part of the cutscene
 		car_data[0].hd.where.t[1] = 60;
 
-	if (gCurrentMissionNumber == 38 && TargetComplete(&MissionTargets[0], 0))
+	if (gCurrentMissionNumber == 22) // [A] Fix empty cars from going through the train on Beat the Train
+	{
+		if (CameraCnt == 225)
+			car_data[MainPlayer.playerCarId].totalDamage = 1;
+
+		if (TargetActive(&MissionTargets[0], 0))
+			car_data[MissionTargets[0].s.car.slot].totalDamage = 1;
+	}
+
+	if (gCurrentMissionNumber == 30 && TargetActive(&MissionTargets[11], 0)) // [A] Fix box trucks so they don't go through the wall on Destroy the Yard
+	{
+		car_data[MissionTargets[7].s.car.slot].totalDamage = 1;
+		car_data[MissionTargets[8].s.car.slot].totalDamage = 1;
+		car_data[MissionTargets[9].s.car.slot].totalDamage = 1;
+	}
+
+	if (gCurrentMissionNumber == 38 && TargetComplete(&MissionTargets[0], 0)) // [A] Damage the Gun mans car to full once taken down so player can't use it on Jones to the Hosptial
 		car_data[1].totalDamage = 65535;
 }
 

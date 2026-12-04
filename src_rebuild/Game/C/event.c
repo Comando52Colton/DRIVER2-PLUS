@@ -1390,6 +1390,48 @@ void SetUpEvents(int full)
 			cEvents += 6;
 		}
 
+		if (gCurrentMissionNumber == 22)
+		{
+			// Beat the Train
+			// North tunnel Barriers
+			evt[0].position.vx = -58423;
+			evt[0].position.vz = 819927;
+			evt[1].position.vx = -56268;
+			evt[1].position.vz = 819941;
+
+			// South tunnel Barriers
+			evt[2].position.vx = -58423;
+			evt[2].position.vz = 808708;
+			evt[3].position.vx = -56268;
+			evt[3].position.vz = 808722;
+
+			i = 0;
+			for (i = 0; i < 4; i++)
+			{
+				evt[i].radius = 0;
+				evt[i].flags = 0x600;
+				evt[i].position.vy = 717;
+
+				if (i == 1 || i == 3)
+					evt[i].rotation = 2048;
+				else
+					evt[i].rotation = 0;
+			}
+
+			if (full)
+			{
+				barrierModel = 710;
+
+				evt[0].model = barrierModel;
+				evt[1].model = barrierModel;
+				evt[2].model = barrierModel;
+				evt[3].model = barrierModel;
+			}
+
+			firstMissionEvent = &event[cEvents];
+			cEvents += 4;
+		}
+
 		if (gCurrentMissionNumber == 30)
 		{
 			// Destroy the yard
@@ -1397,7 +1439,7 @@ void SetUpEvents(int full)
 			evt[0].position.vx = 153600;
 			evt[0].position.vz = 780288;
 
-			// North East Bridge Barrier
+			// North East Bridge Barriers
 			evt[1].position.vx = 196103;
 			evt[1].position.vz = 786465;
 
@@ -1414,7 +1456,7 @@ void SetUpEvents(int full)
 			evt[5].position.vx = 194626;
 			evt[5].position.vz = 780439;
 
-			// South East Bridge Barrier
+			// South East Bridge Barriers
 			evt[6].position.vx = 195106;
 			evt[6].position.vz = 779294;
 
@@ -3587,7 +3629,20 @@ VECTOR* TriggerEvent(int i)
 		return NULL;
 	}
 
-	if (gCurrentMissionNumber == 30 && i > 9 && i < 28) // Vegas detonator and barriers
+	if (gCurrentMissionNumber == 22 && i > 9 && i < 14) // Vegas tunnel barriers
+	{
+		if (stage[i] == 0)
+		{
+			ev = &firstMissionEvent[i - 10];
+
+			ev->next = firstEvent->next;
+
+			firstEvent->next = ev;
+
+			VisibilityLists(VIS_ADD, ev - event);
+		}
+	}
+	else if (gCurrentMissionNumber == 30 && i > 9 && i < 28) // Vegas detonator and barriers
 	{
 		if (stage[i] == 0)
 		{
