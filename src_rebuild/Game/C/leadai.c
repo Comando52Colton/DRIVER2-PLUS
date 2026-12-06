@@ -1317,7 +1317,7 @@ void BlockToMap(MAP_DATA* data)
 			{
 				for (int i = locall; i <= 40; i++)
 				{
-					if (i <= 40 && localld < data->local[i])
+					if ((i >= 0 && i <= 40) && localld < data->local[i])
 						data->local[i] = localld;
 				}
 
@@ -1327,7 +1327,7 @@ void BlockToMap(MAP_DATA* data)
 
 			for (int i = locall; i <= localr; i++)
 			{
-				if (i <= 40 && localld < data->local[i])
+				if ((i >= 0 && i <= 40) && localld < data->local[i])
 					data->local[i] = localld;
 			}
 			/*
@@ -1451,6 +1451,246 @@ int IsOnMap(int x, int z, VECTOR* basePos, int intention, CAR_DATA* cp)
 
 int roadAhead[42]; // offset 0x000ecde8
 int localMap[42]; // offset 0x000ecd40
+
+// [A] Lead cars only avoid objects that have collision boxes, and water models have none.
+// With this on, the footprint of every SHAPE_FLAG_WATER model is blocked out like any other obstacle.
+int gLeadAvoidWater = 1;
+
+// How far (in world units) the road can be above/below the water surface and still count as 'next to the water'.
+// Roads further away than this (bridges, overpasses) ignore the water. Raise it if cars still drive off quays,
+// lower it if they refuse to cross bridges.
+#define LEAD_WATER_HEIGHT_TOLERANCE		512
+
+// [A] blocks the footprint of a water model so the lead car steers around it
+static void BlockWaterToMap(CAR_DATA* cp, VECTOR* basePos, int intention, MODEL* model, CELL_OBJECT* co)
+{
+	MAP_DATA data;
+	VECTOR offset = { 0 };
+	VECTOR size = { 0 };
+	SVECTOR* verts;
+	int i, num;
+	int minX, maxX, minZ, maxZ;
+	int cx, cz, hx, hz;
+	int yang, theta, cs, sn;
+
+	num = model->num_vertices;
+
+	if (num <= 0)
+		return;
+
+	verts = GET_MODEL_DATA(SVECTOR, model, vertices);
+
+	// footprint of the model in its own space
+	minX = maxX = verts[0].vx;
+	minZ = maxZ = verts[0].vz;
+
+	for (i = 1; i < num; i++)
+	{
+		if (verts[i].vx < minX) minX = verts[i].vx;
+		if (verts[i].vx > maxX) maxX = verts[i].vx;
+		if (verts[i].vz < minZ) minZ = verts[i].vz;
+		if (verts[i].vz > maxZ) maxZ = verts[i].vz;
+	}
+
+	cx = (minX + maxX) / 2;
+	cz = (minZ + maxZ) / 2;
+	hx = (maxX - minX) / 2;
+	hz = (maxZ - minZ) / 2;
+
+	// place it in the world the same way collision boxes are placed
+	yang = -co->yang & 0x3f;
+
+	offset.vx = FIXEDH(cx * matrixtable[yang].m[0][0] + cz * matrixtable[yang].m[2][0]) + co->pos.vx;
+	offset.vz = FIXEDH(cx * matrixtable[yang].m[0][2] + cz * matrixtable[yang].m[2][2]) + co->pos.vz;
+	offset.vy = -co->pos.vy;
+
+	// roads that are well above (or below) the water, like bridges, don't care about it
+	if (ABS(basePos->vy - offset.vy) > LEAD_WATER_HEIGHT_TOLERANCE)
+		return;
+
+	theta = co->yang * 64;
+	cs = RCOS(theta);
+	sn = RSIN(theta);
+
+	// world axis aligned half extents of the rotated footprint
+	size.vx = FIXEDH(ABS(hx * cs) + ABS(hz * sn));
+	size.vz = FIXEDH(ABS(hz * cs) + ABS(hx * sn));
+	size.vy = LEAD_WATER_HEIGHT_TOLERANCE;
+
+	// BlockToMap skips things by height, we've already done that so make it level with the car
+	offset.vy = basePos->vy;
+
+	data.vel = NULL;
+	data.pos = &offset;
+	data.size = &size;
+	data.map = roadAhead;
+	data.local = localMap;
+
+	data.cp = cp;
+	data.base = basePos;
+	data.intention = intention;
+
+	BlockToMap(&data);
+}
+
+// [A] Water on the ground (the sea, rivers etc.) is not an object at all, it only exists in the surface data.
+// This looks at the surface data around the car so the lead car avoids water even when it is not on a road
+// (e.g. on sand or grass, where it keeps following its last road).
+#define LEAD_WATER_CELL		1024	// size of one surface data cell, see sdGetCell
+#define LEAD_WATER_RANGE	10		// how many surface cells to check in each direction
+
+#define LEAD_WATER_EDGE_MARGIN	512		// clearance kept from the water, the surface is only sampled once per cell
+#define LEAD_WATER_RAY_STEP		512		// how often the surface is sampled when looking for water in a direction
+
+// The lead car only starts to panic when something is about (speed + 100) * 8 units away, which is roughly
+// half a second of driving (hd.speed is world units per physics step) - far too late for water.
+// For panic, water is made to look this many steps of driving closer.
+#define LEAD_WATER_LOOKAHEAD	40
+#define LEAD_WATER_MAX_MARGIN	6144	// but never by more than this
+
+static int IsWaterSurface(sdPlane* plane)
+{
+	return plane != NULL && (plane->surface == SURF_WATER || plane->surface == SURF_DEEPWATER);
+}
+
+static void BlockWaterSurfaceToMap(CAR_DATA* cp, VECTOR* basePos, int intention)
+{
+	MAP_DATA data;
+	VECTOR pos = { 0 };
+	VECTOR size = { 0 };
+	VECTOR sample = { 0 };
+	int scratchLocal[42];
+	int cellX, cellZ;
+	int x, z;
+	int runStart;
+	int inRun;
+	int margin, range, dist;
+	int angle, sn, cs;
+	int i;
+
+	//
+	// lanes: blocks out the water as boxes, the same as other obstacles
+	//
+
+	// surface cell that the car is in (sdGetCell offsets positions by 512)
+	cellX = (basePos->vx - LEAD_WATER_CELL / 2) >> 10;
+	cellZ = (basePos->vz - LEAD_WATER_CELL / 2) >> 10;
+
+	// look at the surface at the same height as the car, so bridges are seen as road and not as the water below
+	sample.vy = basePos->vy;
+
+	// BlockToMap skips things by height, these boxes are level with the car so they are never skipped
+	pos.vy = basePos->vy;
+	size.vy = LEAD_WATER_CELL / 2;
+
+	// BlockToMap also fills in the panic map. It is not used for water, because it can't deal with boxes this wide
+	// (water behind the car would make it panic), the panic map is done separately below.
+	for (i = 0; i < 42; i++)
+		scratchLocal[i] = 20480;
+
+	data.vel = NULL;
+	data.pos = &pos;
+	data.size = &size;
+	data.map = roadAhead;
+	data.local = scratchLocal;
+
+	data.cp = cp;
+	data.base = basePos;
+	data.intention = intention;
+
+	for (z = -LEAD_WATER_RANGE; z <= LEAD_WATER_RANGE; z++)
+	{
+		inRun = 0;
+		runStart = 0;
+
+		// one step past the end closes a run that reaches the edge
+		for (x = -LEAD_WATER_RANGE; x <= LEAD_WATER_RANGE + 1; x++)
+		{
+			int isWater = 0;
+
+			if (x <= LEAD_WATER_RANGE)
+			{
+				// middle of the cell
+				sample.vx = (cellX + x) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+				sample.vz = (cellZ + z) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+
+				isWater = IsWaterSurface(sdGetCell(&sample));
+			}
+
+			if (isWater)
+			{
+				if (!inRun)
+				{
+					inRun = 1;
+					runStart = x;
+				}
+			}
+			else if (inRun)
+			{
+				// neighbouring water cells are blocked as a single box
+				int minX = (cellX + runStart) * LEAD_WATER_CELL + LEAD_WATER_CELL / 2;
+				int maxX = (cellX + x) * LEAD_WATER_CELL + LEAD_WATER_CELL / 2;
+
+				pos.vx = (minX + maxX) / 2;
+				pos.vz = (cellZ + z) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+
+				size.vx = (maxX - minX) / 2 + LEAD_WATER_EDGE_MARGIN;
+				size.vz = LEAD_WATER_CELL / 2 + LEAD_WATER_EDGE_MARGIN;
+
+				BlockToMap(&data);
+
+				inRun = 0;
+			}
+		}
+	}
+
+	//
+	// panic: the map that decides when to panic (and which way to turn) only gets obstacles that are really close,
+	// that is too late for water. So look for it directly, in every direction that map covers.
+	//
+
+	// water shows up in the panic map LEAD_WATER_LOOKAHEAD steps of driving before it really is that close
+	margin = cp->hd.speed * LEAD_WATER_LOOKAHEAD;
+
+	if (margin > LEAD_WATER_MAX_MARGIN)
+		margin = LEAD_WATER_MAX_MARGIN;
+
+	// no need to look further than the panic map could reach
+	range = margin + (cp->hd.speed + 100) * 10;
+
+	if (range > LEAD_WATER_RANGE * LEAD_WATER_CELL)
+		range = LEAD_WATER_RANGE * LEAD_WATER_CELL;
+
+	sample.vy = basePos->vy;
+
+	// the panic map is angular: lane 21 is straight ahead, and every lane is 1024 / 21 of an angle further around (+-90 degrees)
+	for (i = 0; i < 41; i++)
+	{
+		angle = cp->hd.direction + ((i - 21) * 1024) / 21;
+		sn = RSIN(angle);
+		cs = RCOS(angle);
+
+		for (dist = 0; dist <= range; dist += LEAD_WATER_RAY_STEP)
+		{
+			sample.vx = basePos->vx + FIXEDH(sn * dist);
+			sample.vz = basePos->vz + FIXEDH(cs * dist);
+
+			if (IsWaterSurface(sdGetCell(&sample)))
+			{
+				// the edge is somewhere between this sample and the previous one, take the closest
+				dist -= LEAD_WATER_RAY_STEP + cp->ap.carCos->colBox.vz + margin;
+
+				if (dist < 0)
+					dist = 0;
+
+				if (dist < localMap[i])
+					localMap[i] = dist;
+
+				break;
+			}
+		}
+	}
+}
 
 // [D] [A] overlapping stack variables - might be incorrect (i've tried to resolve them so far)
 void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
@@ -1664,9 +1904,20 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 						collide++;
 					}
 				}
+
+				// [A] water has no collision boxes so it has to be blocked separately
+				if (gLeadAvoidWater && (model->shape_flags & SHAPE_FLAG_WATER))
+				{
+					QuickUnpackCellObject(ppco, &ci.nearCell, &tempCO);
+					BlockWaterToMap(cp, basePos, intention, model, &tempCO);
+				}
 			}
 		}
 	}
+
+	// [A] water on the ground has no collision objects, look at the surface data instead
+	if (gLeadAvoidWater)
+		BlockWaterSurfaceToMap(cp, basePos, intention);
 
 	//
 	// check nearby cars

@@ -3112,6 +3112,7 @@ void DrawEvents(int camera)
 	int thisCamera;
 	int otherCamera;
 	int temp;
+	int monorailModel;
 
 #ifndef PSX
 	if (gDemoLevel)
@@ -3171,11 +3172,13 @@ void DrawEvents(int camera)
 
 						if (camera == 0)
 						{
+							monorailModel = FindModelIdxWithName("MONORAIL");
+
 							if (es_mobile[0] != -1 && (ev->flags & 2))
 							{
 								int dist;
 
-								dist = ABS(ev->position.vx - camera_position.vx) + ABS(ev->position.vz - camera_position.vz);
+								dist = ABS(ev->position.vx - camera_position.vx) + ABS(ev->position.vz - camera_position.vz) && ev->model != monorailModel;
 
 								if (nearestTrain == NULL || dist < distanceFromNearestTrain)
 								{
