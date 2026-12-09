@@ -365,7 +365,7 @@ void LoadLevelSFX(int missionNum)
 		missionNum != 19 && missionNum != 20 && missionNum != 22 &&
 		missionNum != 28 && missionNum != 31 && missionNum != 33 && 
 		missionNum != 34 && missionNum != 38 && missionNum != 40 && 
-		missionNum != 44)
+		missionNum != 43 && missionNum != 44)
 	{
 		// first bank - directions
 		// second bank - 
@@ -538,7 +538,7 @@ void LoadLevelSFX(int missionNum)
 		missionNum == 22 || missionNum == 28 ||
 		missionNum == 31 || missionNum == 33 || 
 		missionNum == 34 || missionNum == 40 || 
-		missionNum == 44)
+		missionNum - 43U < 2)
 	{
 		gDoCopSpeech = 0;
 

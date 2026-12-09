@@ -464,20 +464,7 @@ void DoCutsceneSound(void)
 					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -2500, 3072);
 			}
 			break;
-		case 43:
-			if (cutscene_timer == 150)
-			{
-				force_siren[1] = 1;
-			}
-
-			if (cutscene_timer == 160)
-			{
-				force_siren[4] = 1;
-				force_siren[3] = 1;
-				force_siren[2] = 1;
-			}
-			break;
-		case 44:
+		case 44: // [A] Damage Control
 			if (gInGameCutsceneID == 0)
 			{
 				if (cutscene_timer == 1)
@@ -580,7 +567,7 @@ void DoCutsceneSound(void)
 					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 4, car_data[4].hd.where.t[0], -car_data[4].hd.where.t[1], car_data[4].hd.where.t[2], 2500, 3072);
 			}
 			break;
-			case 45:
+			case 45: // [A] Jones to the hospital
 				if (cutscene_timer == 10)
 					Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[1].hd.where.t[0], -car_data[1].hd.where.t[1], car_data[1].hd.where.t[2], -500, 4068);
 

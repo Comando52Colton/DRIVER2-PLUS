@@ -30,6 +30,25 @@ static int pathParams[5] = {
 	20480,-8192, 2048,-4096, 800
 };
 
+// [A] debug info about the radius the lead car aims for on a curve, shown in the lead AI debug text
+static int sLeadDbgRawRadius = 0;
+static int sLeadDbgRadius = 0;
+static int sLeadDbgRoadLo = 0;
+static int sLeadDbgRoadHi = 0;
+extern int localMap[42];				// (defined further down, the debug text reads it)
+
+static int sLeadDbgWaterActive = 0;	// the surface water pass ran this time
+static int sLeadDbgWaterCells = 0;		// ... and found this many water cells around the car
+static int sLeadDbgLocalNoWater[42];	// the panic map as it was before water was added to it
+static int sLeadHasGoal = 0;		// UpdateRoadPosition: prefer the directions that point at sLeadGoalBearing
+static int sLeadGoalBearing = 0;
+static int sLeadDbgIntention = 0;
+static int sLeadDbgLane = 0;
+static int sLeadDbgLaneFree = 0;
+static int sLeadDbgCentreFree = 0;
+static int sLeadDbgTurnNeed = 0;
+static int sLeadDbgTurnBest = 0;
+
 int road_s = 0;
 int road_c = 0;
 
@@ -438,8 +457,36 @@ u_int LeadPadResponse(CAR_DATA* cp)
 		sprintf(text, "panic: %d, boring: %d, nextTurn: %d", cp->ai.l.panicCount, cp->ai.l.boringness, cp->ai.l.nextTurn);
 		PrintString(text, 20, 210);
 
-		sprintf(text, "currentRoad: %d", cp->ai.l.currentRoad);
-		PrintString(text, 20, 230);
+		//sprintf(text, "currentRoad: %d", cp->ai.l.currentRoad);
+		//PrintString(text, 20, 230);
+
+		// [A] what the lead car thinks of the road it is on
+		{
+			int road = cp->ai.l.currentRoad;
+
+			// (kept short, the screen cuts the text off after about 50 characters)
+			sprintf(text, "%s %d dir %d (%d) base %d off %d",
+				IS_CURVED_SURFACE(road) ? "curve" : IS_STRAIGHT_SURFACE(road) ? "straight" : IS_JUNCTION_SURFACE(road) ? "junction" : "no road",
+				road & 0x1FFF, cp->ai.l.direction, cp->ai.l.lastDirection, cp->ai.l.base_Dir, cp->ai.l.offRoad);
+			PrintString(text, 20, 150);
+
+			sprintf(text, "d %d aim %d (%d) road %d..%d", cp->ai.l.d, sLeadDbgRawRadius, sLeadDbgRadius, sLeadDbgRoadLo, sLeadDbgRoadHi);
+			PrintString(text, 20, 165);
+
+			sprintf(text, "map %d lane %d free %d centre %d", sLeadDbgIntention, sLeadDbgLane, sLeadDbgLaneFree, sLeadDbgCentreFree);
+			PrintString(text, 20, 135);
+
+			{
+				// would the car panic because of water? (the panic check is: any of the 3 lanes ahead has less than this)
+				int spd = (cp->hd.speed + 100) * 8;
+				int withWater = localMap[20] < spd || localMap[21] < spd || localMap[22] < spd;
+				int without = sLeadDbgLocalNoWater[20] < spd || sLeadDbgLocalNoWater[21] < spd || sLeadDbgLocalNoWater[22] < spd;
+
+				sprintf(text, "turn %d/%d water %d on %d cells %d wpanic %d back %d", sLeadDbgTurnNeed, sLeadDbgTurnBest, gLeadAvoidWater,
+					sLeadDbgWaterActive, sLeadDbgWaterCells, sLeadDbgWaterActive && withWater && !without, gLeadRecoverToRoad);
+			}
+			PrintString(text, 20, 120);
+		}
 		
 		Debug_AddLineOfs(_zero, _up, pos, yycv);
 	}
@@ -1539,7 +1586,7 @@ static void BlockWaterToMap(CAR_DATA* cp, VECTOR* basePos, int intention, MODEL*
 #define LEAD_WATER_CELL		1024	// size of one surface data cell, see sdGetCell
 #define LEAD_WATER_RANGE	10		// how many surface cells to check in each direction
 
-#define LEAD_WATER_EDGE_MARGIN	512		// clearance kept from the water, the surface is only sampled once per cell
+#define LEAD_WATER_EDGE_MARGIN	256		// clearance kept from the water, the surface is only sampled once per cell
 #define LEAD_WATER_RAY_STEP		512		// how often the surface is sampled when looking for water in a direction
 
 // The lead car only starts to panic when something is about (speed + 100) * 8 units away, which is roughly
@@ -1548,9 +1595,34 @@ static void BlockWaterToMap(CAR_DATA* cp, VECTOR* basePos, int intention, MODEL*
 #define LEAD_WATER_LOOKAHEAD	40
 #define LEAD_WATER_MAX_MARGIN	6144	// but never by more than this
 
+// [A] The surface data can't tell water from "no surface data": the sea is what GetSeaPlane returns for cells that have none,
+// and that is the same for the ground under buildings, plazas and anything outside of the map. That made lead cars panic in
+// city streets and at junctions, where the 'water' was really buildings. So:
+// - on sand (that is where the lead car ends up in the sea) everything that has no surface data is water,
+// - off the road on something else, only water that really is in the surface data is,
+// - on a road (junctions too) water isn't looked for at all.
+static int sLeadWaterNoData = 0;
+
+static int LeadWaterMode(CAR_DATA* cp)
+{
+	if ((cp->hd.wheel[1].surface & 7) == 3 || (cp->hd.wheel[3].surface & 7) == 3)
+		return 2;
+
+	if (cp->ai.l.offRoad)
+		return 1;
+
+	return 0;
+}
+
 static int IsWaterSurface(sdPlane* plane)
 {
-	return plane != NULL && (plane->surface == SURF_WATER || plane->surface == SURF_DEEPWATER);
+	if (plane == NULL)
+		return 0;
+
+	if (!sLeadWaterNoData && plane == GetSeaPlane())
+		return 0;
+
+	return plane->surface == SURF_WATER || plane->surface == SURF_DEEPWATER;
 }
 
 static void BlockWaterSurfaceToMap(CAR_DATA* cp, VECTOR* basePos, int intention)
@@ -1562,15 +1634,19 @@ static void BlockWaterSurfaceToMap(CAR_DATA* cp, VECTOR* basePos, int intention)
 	int scratchLocal[42];
 	int cellX, cellZ;
 	int x, z;
-	int runStart;
-	int inRun;
 	int margin, range, dist;
 	int angle, sn, cs;
 	int i;
 
 	//
-	// lanes: blocks out the water as boxes, the same as other obstacles
+	// lanes: every water cell is blocked as a small box, the same as any other obstacle. It has to be small, and
+	// only near the road (IsOnMap), BlockToMap places obstacles by their middle: on curves that is in polar
+	// coordinates around the middle of the curve, and for a big box far from the road that gives nonsense
+	// (such as blocking the road itself).
 	//
+
+	for (i = 0; i < 42; i++)
+		sLeadDbgLocalNoWater[i] = localMap[i];
 
 	// surface cell that the car is in (sdGetCell offsets positions by 512)
 	cellX = (basePos->vx - LEAD_WATER_CELL / 2) >> 10;
@@ -1598,49 +1674,29 @@ static void BlockWaterSurfaceToMap(CAR_DATA* cp, VECTOR* basePos, int intention)
 	data.base = basePos;
 	data.intention = intention;
 
+	size.vx = LEAD_WATER_CELL / 2 + LEAD_WATER_EDGE_MARGIN;
+	size.vz = LEAD_WATER_CELL / 2 + LEAD_WATER_EDGE_MARGIN;
+
 	for (z = -LEAD_WATER_RANGE; z <= LEAD_WATER_RANGE; z++)
 	{
-		inRun = 0;
-		runStart = 0;
-
-		// one step past the end closes a run that reaches the edge
-		for (x = -LEAD_WATER_RANGE; x <= LEAD_WATER_RANGE + 1; x++)
+		for (x = -LEAD_WATER_RANGE; x <= LEAD_WATER_RANGE; x++)
 		{
-			int isWater = 0;
+			// middle of the cell
+			sample.vx = (cellX + x) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+			sample.vz = (cellZ + z) * LEAD_WATER_CELL + LEAD_WATER_CELL;
 
-			if (x <= LEAD_WATER_RANGE)
-			{
-				// middle of the cell
-				sample.vx = (cellX + x) * LEAD_WATER_CELL + LEAD_WATER_CELL;
-				sample.vz = (cellZ + z) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+			if (!IsWaterSurface(sdGetCell(&sample)))
+				continue;
 
-				isWater = IsWaterSurface(sdGetCell(&sample));
-			}
+			sLeadDbgWaterCells++;
 
-			if (isWater)
-			{
-				if (!inRun)
-				{
-					inRun = 1;
-					runStart = x;
-				}
-			}
-			else if (inRun)
-			{
-				// neighbouring water cells are blocked as a single box
-				int minX = (cellX + runStart) * LEAD_WATER_CELL + LEAD_WATER_CELL / 2;
-				int maxX = (cellX + x) * LEAD_WATER_CELL + LEAD_WATER_CELL / 2;
+			if (!IsOnMap(sample.vx, sample.vz, basePos, intention, cp))
+				continue;
 
-				pos.vx = (minX + maxX) / 2;
-				pos.vz = (cellZ + z) * LEAD_WATER_CELL + LEAD_WATER_CELL;
+			pos.vx = sample.vx;
+			pos.vz = sample.vz;
 
-				size.vx = (maxX - minX) / 2 + LEAD_WATER_EDGE_MARGIN;
-				size.vz = LEAD_WATER_CELL / 2 + LEAD_WATER_EDGE_MARGIN;
-
-				BlockToMap(&data);
-
-				inRun = 0;
-			}
+			BlockToMap(&data);
 		}
 	}
 
@@ -1692,6 +1748,26 @@ static void BlockWaterSurfaceToMap(CAR_DATA* cp, VECTOR* basePos, int intention)
 	}
 }
 
+// [A] how much distance a lane loses for every unit of angle that it is away from the direction that the car wants to go in
+#define LEAD_GOAL_BIAS	8
+
+// for off-road driving (intention 4): lane 21 is straight ahead, and every lane is 1536 / 21 of an angle further around
+static void BiasLanesToGoal(CAR_DATA* cp)
+{
+	int goal = DIFF_ANGLES(cp->hd.direction, sLeadGoalBearing);
+	int i, lane;
+
+	for (i = 0; i < 41; i++)
+	{
+		lane = ((i - 21) * 1536) / 21;
+
+		roadAhead[i] -= ABS(lane - goal) * LEAD_GOAL_BIAS;
+
+		if (roadAhead[i] < 0)
+			roadAhead[i] = 0;
+	}
+}
+
 // [D] [A] overlapping stack variables - might be incorrect (i've tried to resolve them so far)
 void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 {
@@ -1718,6 +1794,8 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 	volatile int cell_x, cell_z;
 	volatile int initial_cell_x, initial_cell_z;
 	volatile int x1, z1;
+
+	sLeadDbgIntention = intention;
 
 	for(i = 0; i < 41; i++)
 		roadAhead[i] = 20480;
@@ -1916,8 +1994,19 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 	}
 
 	// [A] water on the ground has no collision objects, look at the surface data instead
+	sLeadDbgWaterActive = 0;
+	sLeadDbgWaterCells = 0;
+
 	if (gLeadAvoidWater)
-		BlockWaterSurfaceToMap(cp, basePos, intention);
+	{
+		sLeadDbgWaterActive = LeadWaterMode(cp);
+
+		if (sLeadDbgWaterActive)
+		{
+			sLeadWaterNoData = (sLeadDbgWaterActive == 2);
+			BlockWaterSurfaceToMap(cp, basePos, intention);
+		}
+	}
 
 	//
 	// check nearby cars
@@ -2204,6 +2293,9 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 		}
 	}
 
+	if (intention == 4 && sLeadHasGoal)
+		BiasLanesToGoal(cp);
+
 	if (intention - 2 < 3)
 	{
 	LAB_LEAD__000ead84:
@@ -2244,6 +2336,9 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 				dist = LeadValues.tDist + cp->hd.speed * LeadValues.tDistMul;
 			else
 				dist = LeadValues.hDist + (cp->hd.speed - 100) * LeadValues.hDistMul;
+
+			sLeadDbgTurnNeed = dist;
+			sLeadDbgTurnBest = biggest;
 
 			if (dist > biggest)
 			{
@@ -2304,6 +2399,10 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 	}
 
 	cp->ai.l.lastTarget = newTarget;
+
+	sLeadDbgLane = newTarget;
+	sLeadDbgLaneFree = roadAhead[newTarget];
+	sLeadDbgCentreFree = roadAhead[21];
 
 	if (intention < 2 || intention == 4)
 	{
@@ -2390,6 +2489,185 @@ void UpdateRoadPosition(CAR_DATA* cp, VECTOR* basePos, int intention)
 	cp->ai.l.roadPosition = sindex;
 }
 
+// [A] On curves the lead car used to aim (speed * 2) units to the left of where it was, whichever way the curve goes
+// (outside of right-hand curves, inside of left-hand curves). Roads that are straight have nothing like it, and the car
+// drifted off the left side of curves. 2 is the old behaviour.
+#define LEAD_CURVE_SPEED_OFFSET	0
+
+// [A] Keeps the radius that the lead car aims for on a curve in (or just next to) the road.
+// The lane that it picked can be further out than the road is wide, and then the radius can end up zero or negative,
+// which puts the target on the other side of the curve (and divides by zero).
+static int ClampCurveRadius(DRIVER2_CURVE* curve, int radius)
+{
+	int lo = curve->inside * 1024 - 512;
+	int hi = (curve->inside + ROAD_LANES_COUNT(curve)) * 1024 + 512;
+
+	if (lo < 256)
+		lo = 256;
+
+	sLeadDbgRawRadius = radius;
+	sLeadDbgRoadLo = lo;
+	sLeadDbgRoadHi = hi;
+
+	if (radius < lo)
+		radius = lo;
+
+	if (radius > hi)
+		radius = hi;
+
+	sLeadDbgRadius = radius;
+
+	return radius;
+}
+
+// [A] A lead car that gets off its road (on sand or grass the old road is kept, and nothing ever steers the car back to it)
+// is 'lost' when it has been more than LEAD_LOST_DISTANCE units (the same distance that is used for 'near the road') away from
+// the middle of that road for a while. It then stops thinking about junctions that it isn't driving to, and drives back to the
+// closest part of the road.
+// It uses where the road really is: the lateral offset that is stored in the car (d) belongs to whichever road was used last, and
+// goes wrong when the car is going through a junction. Past the end of the road there is more room, that is where the junction is.
+int gLeadRecoverToRoad = 1;
+
+#define LEAD_LOST_DISTANCE	2048
+#define LEAD_LOST_END_EXTRA	2048	// extra room past the ends of the road
+#define LEAD_LOST_FRAMES	45		// about 1.5 seconds
+
+static int sLeadLostFrames[MAX_CARS + 2];
+static int sLeadLostRoad[MAX_CARS + 2];
+
+// the closest point in the middle of the road to (x, z), and half the width of the road. Returns 1 if (x, z) is past one of
+// the ends of the road. endMargin keeps the point away from the ends (there is a junction there)
+static int GetRoadPoint(int road, int x, int z, int endMargin, int* gx, int* gz, int* width)
+{
+	int beyond = 0;
+
+	if (IS_STRAIGHT_SURFACE(road))
+	{
+		DRIVER2_STRAIGHT* straight = GET_STRAIGHT(road);
+		int s = RSIN(straight->angle);
+		int c = RCOS(straight->angle);
+		int half = straight->length / 2;
+		int along = FIXEDH((x - straight->Midx) * s + (z - straight->Midz) * c);
+
+		beyond = ABS(along) > half;
+
+		if (endMargin && half > endMargin)
+			half -= endMargin;
+
+		if (along > half)
+			along = half;
+		else if (along < -half)
+			along = -half;
+
+		*gx = straight->Midx + FIXEDH(s * along);
+		*gz = straight->Midz + FIXEDH(c * along);
+		*width = ROAD_LANES_COUNT(straight) * 512;
+	}
+	else
+	{
+		DRIVER2_CURVE* curve = GET_CURVE(road);
+		int start = curve->start & 0xfff;
+		int span = DIFF_ANGLES(start, curve->end & 0xfff);
+		int rel = DIFF_ANGLES(start, ratan2(x - curve->Midx, z - curve->Midz));
+		int radius = curve->inside * 1024 + ROAD_LANES_COUNT(curve) * 512;
+		int angle;
+
+		// keep to the part of the circle that is the road
+		if (span >= 0)
+		{
+			beyond = rel < 0 || rel > span;
+			rel = MAX(0, MIN(span, rel));
+		}
+		else
+		{
+			beyond = rel > 0 || rel < span;
+			rel = MIN(0, MAX(span, rel));
+		}
+
+		angle = (start + rel) & 0xfff;
+
+		*gx = curve->Midx + FIXEDH(RSIN(angle) * radius);
+		*gz = curve->Midz + FIXEDH(RCOS(angle) * radius);
+		*width = ROAD_LANES_COUNT(curve) * 512;
+	}
+
+	return beyond;
+}
+
+// the closest point in the middle of the road to (x, z), but not at the ends of it
+static void GetRoadRejoinPoint(int road, int x, int z, int* gx, int* gz)
+{
+	int width;
+
+	GetRoadPoint(road, x, z, 1024, gx, gz, &width);
+}
+
+// called once for every car, every frame
+static int LeadUpdateLost(CAR_DATA* cp, int road)
+{
+	int id = cp->id;
+	int gx, gz, width, limit, dist;
+
+	if (id < 0 || id >= MAX_CARS + 2)
+		return 0;
+
+	// only roads that have a middle to go back to (not junctions)
+	if (!gLeadRecoverToRoad || !(IS_STRAIGHT_SURFACE(road) || IS_CURVED_SURFACE(road)))
+	{
+		sLeadLostFrames[id] = 0;
+		return 0;
+	}
+
+	if (sLeadLostRoad[id] != road)
+	{
+		sLeadLostRoad[id] = road;
+		sLeadLostFrames[id] = 0;
+	}
+
+	limit = LEAD_LOST_DISTANCE;
+
+	if (GetRoadPoint(road, cp->hd.where.t[0], cp->hd.where.t[2], 0, &gx, &gz, &width))
+		limit += LEAD_LOST_END_EXTRA;
+
+	limit += width;
+
+	dist = hypot(cp->hd.where.t[0] - gx, cp->hd.where.t[2] - gz);
+
+	if (dist > limit)
+	{
+		if (sLeadLostFrames[id] < LEAD_LOST_FRAMES)
+			sLeadLostFrames[id]++;
+	}
+	else
+		sLeadLostFrames[id] = 0;
+
+	return sLeadLostFrames[id] >= LEAD_LOST_FRAMES;
+}
+
+// [A] drives a lost car back to its road. It uses the way that cars drive when they are off the road (a direction that is free is
+// picked, so obstacles and water are still avoided), but the directions that point to the road are preferred.
+static void LeadRecoverToRoad(CAR_DATA* cp, VECTOR* basePos, int road, int* nextJunction)
+{
+	int gx, gz;
+
+	cp->ai.l.currentRoad = road;
+	cp->ai.l.lastRoad = road;
+	cp->ai.l.lastDirection = cp->ai.l.direction;
+	cp->ai.l.nextJunction = -1;
+	cp->ai.l.offRoad = 1;
+
+	GetRoadRejoinPoint(road, cp->hd.where.t[0], cp->hd.where.t[2], &gx, &gz);
+
+	sLeadGoalBearing = ratan2(gx - cp->hd.where.t[0], gz - cp->hd.where.t[2]);
+	sLeadHasGoal = 1;
+
+	UpdateRoadPosition(cp, basePos, 4);
+
+	sLeadHasGoal = 0;
+
+	SetTarget(cp, road, cp->hd.direction, nextJunction);
+}
+
 // [D] [T]
 void CheckCurrentRoad(CAR_DATA* cp)
 {
@@ -2398,6 +2676,7 @@ void CheckCurrentRoad(CAR_DATA* cp)
 	VECTOR basePosition = {0}; // offset 0x60
 
 	volatile int checkNext = -1;
+	volatile int lost = 0;
 	volatile int currentRoad = -1;
 
 	DRIVER2_STRAIGHT* straight;
@@ -2527,7 +2806,7 @@ void CheckCurrentRoad(CAR_DATA* cp)
 
 		if (cp->ai.l.direction == 1)
 		{
-			radius = (curve->inside + ROAD_LANES_COUNT(curve)) * 1024 - cp->ai.l.roadPosition;
+			radius = ClampCurveRadius(curve, (curve->inside + ROAD_LANES_COUNT(curve)) * 1024 - cp->ai.l.roadPosition);
 
 			if (cp->hd.speed > 100)
 				fixedThresh = (LeadValues.hDist + (cp->hd.speed - 100) * LeadValues.hDistMul) / radius;
@@ -2560,7 +2839,7 @@ void CheckCurrentRoad(CAR_DATA* cp)
 		}
 		else
 		{
-			radius = curve->inside * 1024 + cp->ai.l.roadPosition;
+			radius = ClampCurveRadius(curve, curve->inside * 1024 + cp->ai.l.roadPosition);
 
 			if (cp->hd.speed > 100)
 				fixedThresh = (LeadValues.hDist + (cp->hd.speed - 100) * LeadValues.hDistMul) / radius;
@@ -2595,6 +2874,12 @@ void CheckCurrentRoad(CAR_DATA* cp)
 		// continue
 		currentRoad = cp->ai.l.lastRoad;
 	}
+
+	// [A] a car that is lost isn't driving to the end of this road, so it should not plan a turn at its junction
+	lost = LeadUpdateLost(cp, currentRoad);
+
+	if (lost)
+		checkNext = 0;
 
 	if (checkNext)
 	{
@@ -2767,13 +3052,18 @@ void CheckCurrentRoad(CAR_DATA* cp)
 
 		// check for grass surface
 		// or if AI is too far from road
-		if (cp->ai.l.width + 2048 >= ABS(cp->ai.l.d) || 
+		if (lost)
+		{
+			LeadRecoverToRoad(cp, &basePosition, currentRoad, &nextJunction);
+		}
+		else if (cp->ai.l.width + 2048 >= ABS(cp->ai.l.d) || 
 			(cp->hd.wheel[1].surface & 7) == 3 || 
 			(cp->hd.wheel[3].surface & 7) == 3)
 		{
 			cp->ai.l.currentRoad = currentRoad;
 			cp->ai.l.lastRoad = currentRoad;
 			cp->ai.l.lastDirection = cp->ai.l.direction;
+			cp->ai.l.offRoad = 0;
 
 			UpdateRoadPosition(cp, &basePosition, IS_CURVED_SURFACE(currentRoad) ? 1 : 0);
 
@@ -2818,8 +3108,9 @@ void SetTarget(CAR_DATA* cp, int curRoad, int heading, int* nextJunction)
 		int dir = cp->ai.l.roadPosition;
 		
 		// get the road
-		dx = FIXEDH(RCOS(dir) * cp->ai.l.roadForward);
-		dz = FIXEDH(RSIN(dir) * cp->ai.l.roadForward);
+		// [A] this was cos for x and sin for z, which is a direction that is mirrored (x = sin and z = cos everywhere else)
+		dx = FIXEDH(RSIN(dir) * cp->ai.l.roadForward);
+		dz = FIXEDH(RCOS(dir) * cp->ai.l.roadForward);
 
 		cp->ai.l.targetX = cp->hd.where.t[0] + dx;
 		cp->ai.l.targetZ = cp->hd.where.t[2] + dz;
@@ -2897,7 +3188,7 @@ void SetTarget(CAR_DATA* cp, int curRoad, int heading, int* nextJunction)
 		if (cp->ai.l.direction == 1 || 
 			cp->ai.l.direction == 0 && (angle - heading & 2048U) != 0)
 		{
-			radius = (curve->inside + ROAD_LANES_COUNT(curve)) * 1024 - cp->ai.l.roadPosition + cp->hd.speed * 2;
+			radius = ClampCurveRadius(curve, (curve->inside + ROAD_LANES_COUNT(curve)) * 1024 - cp->ai.l.roadPosition + cp->hd.speed * LEAD_CURVE_SPEED_OFFSET);
 
 			angle += cp->ai.l.roadForward / radius;
 			cp->ai.l.targetDir = angle + 1024;
@@ -2909,7 +3200,7 @@ void SetTarget(CAR_DATA* cp, int curRoad, int heading, int* nextJunction)
 		}
 		else
 		{
-			radius = curve->inside * 1024 + cp->ai.l.roadPosition - cp->hd.speed * 2;
+			radius = ClampCurveRadius(curve, curve->inside * 1024 + cp->ai.l.roadPosition - cp->hd.speed * LEAD_CURVE_SPEED_OFFSET);
 
 			angle -= cp->ai.l.roadForward / radius;
 			cp->ai.l.targetDir = angle - 1024;
