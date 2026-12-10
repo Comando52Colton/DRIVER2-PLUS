@@ -1275,13 +1275,6 @@ void StepSim(void)
 			car_data[MissionTargets[0].s.car.slot].totalDamage = 1;
 	}
 
-	if (gCurrentMissionNumber == 30 && TargetActive(&MissionTargets[11], 0)) // [A] Fix box trucks so they don't go through the wall on Destroy the Yard
-	{
-		car_data[MissionTargets[7].s.car.slot].totalDamage = 1;
-		car_data[MissionTargets[8].s.car.slot].totalDamage = 1;
-		car_data[MissionTargets[9].s.car.slot].totalDamage = 1;
-	}
-
 	if (gCurrentMissionNumber == 38 && TargetComplete(&MissionTargets[0], 0)) // [A] Damage the Gun mans car to full once taken down so player can't use it on Jones to the Hosptial
 		car_data[1].totalDamage = 65535;
 }

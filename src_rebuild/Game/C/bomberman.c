@@ -197,6 +197,60 @@ int BombCollisionCheck(CAR_DATA *cp, VECTOR *pPos)
 	return bcollided2d(cd);
 }
 
+// [A] Mission 30 (Destroy the yard): the trucks that the script puts next to the explosives hardly got damaged when the
+// charges went off. A car that is this close to one of the blasts (the same way that HEY_MOMMA measures it) is wrecked.
+#define MISSION30_WRECK_RADIUS	600
+
+// 1: only cars that were put there by the mission script (they have a pointer to their target), 0: every car that is close.
+// Not every script car has that pointer (see the moving vans in mission.c), so it is off.
+#ifndef MISSION30_ONLY_SCRIPT_CARS
+#define MISSION30_ONLY_SCRIPT_CARS	0
+#endif
+
+// the same that the 'damaged' flag of a mission car target does (and BombThePlayerToHellAndBack, but without the bombs)
+static void WreckCar(CAR_DATA* cp)
+{
+	cp->totalDamage = 65535;
+
+	cp->ap.damage[0] = 0xfff;
+	cp->ap.damage[1] = 0xfff;
+	cp->ap.damage[2] = 0xfff;
+	cp->ap.damage[3] = 0xfff;
+	cp->ap.damage[4] = 0xfff;
+	cp->ap.damage[5] = 0xfff;
+
+	// the dent mesh is rebuilt on the next frame (see the needsDenting loop in handling.c)
+	cp->ap.needsDenting = 1;
+}
+
+// called for every car, every frame that an explosion is active
+static void WreckCarInMissionBlast(CAR_DATA* cp, EXOBJECT* pE)
+{
+	int dx, dz;
+
+	if (gCurrentMissionNumber != 30)
+		return;
+
+	if (pE->type != BIG_BANG && pE->type != HEY_MOMMA)
+		return;
+
+	// only real cars, not the player (that's what HEY_MOMMA is for), and only once
+	if (CAR_INDEX(cp) >= MAX_CARS || cp->controlType == CONTROL_TYPE_PLAYER || CAR_INDEX(cp) == MainPlayer.playerCarId)
+		return;
+
+	if (cp->totalDamage == 65535)
+		return;
+
+	if (MISSION30_ONLY_SCRIPT_CARS && cp->inform == NULL)
+		return;
+
+	dx = ABS(cp->hd.where.t[0] - pE->pos.vx);
+	dz = ABS(cp->hd.where.t[2] - pE->pos.vz);
+
+	if (MAX(dx, dz) < MISSION30_WRECK_RADIUS)
+		WreckCar(cp);
+}
+
 const int minBoxSize = 90;
 const int littleBoxRange = 400;
 const int halfStrike = 0x32000;
@@ -223,6 +277,9 @@ void ExplosionCollisionCheck(CAR_DATA *cp, EXOBJECT *pE)
 	LONGVECTOR4 lever;
 
 	isCar = (cp != &car_data[TANNER_COLLIDER_CARID]);
+
+	if (isCar)
+		WreckCarInMissionBlast(cp, pE);
 
 	if (MainPlayer.playerType == PLAYER_TYPE_PEDESTRIAN || isCar)
 	{
