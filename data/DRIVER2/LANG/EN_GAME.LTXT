@@ -1,25 +1,25 @@
 Damage
 Felony
 Proximity
-Best
-Cone
-Gate
-Check
+Best:
+Cones:
+Gates:
+Checks:
 Cones
 Gates
 Checks
--1 second
-Flags
+-1 sec
+Flags:
 Lap
-You got the flag!
-Draw!
+You've got it!
+A Draw
 Well done!
 You've been caught!
-Out of tape
+Out of Tape
 DEMO
-Fast forward
-Auto direct
-Please wait...
+Fast Forward
+Auto Director
+Please Wait...
 Please insert DISC 1
 Please insert DISC 2
 No DISC inserted
@@ -30,8 +30,8 @@ Paused
 Mission Complete
 Mission Failed
 Game Over
-High Scores
-Enter Name
+HighScores
+Enter Name:
 Quit to system?
 Loading configuration...
 Loading error
@@ -43,8 +43,8 @@ Saving progress...
 OK
 YES
 NO
-Save game
-Save replay
+Save Game
+Save Replay
 Continue
 Show Map
 Restart
@@ -54,13 +54,13 @@ Film Director
 Quick Replay
 Exit
 Back
-Rotation
-Move
+Orientation
+Scroll
 Skip cutscene
 Retry mission
-Play again
-View table
-Enter score
+Play Again
+View Table
+Enter Score
 Insert Controller in Port 1
 Insert Controller in Port 2
 Incorrect controller in Port 1
@@ -69,9 +69,9 @@ Player 1
 Player 2
 Name
 Time
-Sorry, no secrets
-Mountain pass
-Race track
+Sorry No Secrets
+Mountain Pass
+Race Track
 Invincibility
 Immunity
 Bonus Gallery
@@ -83,14 +83,14 @@ Fast Forward
 Frame Advance
 Rewind to beginning
 Add Camera
-Edit Camera
+Change Camera
 In Car
 Chase Camera
 Tripod Camera
 Move Camera Start
 Delete Camera
 Accept
-You or Pursuer
+You Or Pursuer
 Move Camera
 Lock to Car
 Rotate

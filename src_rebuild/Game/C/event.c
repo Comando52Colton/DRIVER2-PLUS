@@ -3094,6 +3094,19 @@ void DrawRotor(VECTOR pos, MATRIX* matrix)
 	current->primptr += sizeof(POLY_FT4);
 }
 
+// [A] Can the sound of trains (es_mobile) follow this event? It follows the nearest train, but the monorail (cut content that was
+// put back in Vegas) is a train too, and it must not make the sound of one. Fixed events (doors etc.) have no 'data' of their own.
+static int IsTrainSoundSource(EVENT* ev, int isFixedEvent)
+{
+	if ((ev->flags & 2) == 0)
+		return 0;
+
+	if (!isFixedEvent && ev->data == VegasMonorailData)
+		return 0;
+
+	return 1;
+}
+
 // [D] [T]
 void DrawEvents(int camera)
 {
@@ -3172,13 +3185,11 @@ void DrawEvents(int camera)
 
 						if (camera == 0)
 						{
-							monorailModel = FindModelIdxWithName("MONORAIL");
-
-							if (es_mobile[0] != -1 && (ev->flags & 2))
+							if (es_mobile[0] != -1 && IsTrainSoundSource(ev, *x & 0x80))
 							{
 								int dist;
 
-								dist = ABS(ev->position.vx - camera_position.vx) + ABS(ev->position.vz - camera_position.vz) && ev->model != monorailModel;
+								dist = ABS(ev->position.vx - camera_position.vx) + ABS(ev->position.vz - camera_position.vz);
 
 								if (nearestTrain == NULL || dist < distanceFromNearestTrain)
 								{
