@@ -299,6 +299,35 @@ int GetRightBoundLane(DRIVER2_ROAD_INFO& roadInfo, int oppDir)
 	return laneNo;
 }
 
+// [A] can a civ drive on this lane of the road in the wanted lane direction?
+static int IsLaneDrivable(DRIVER2_ROAD_INFO& roadInfo, int lane, int wantedDir)
+{
+	return ROAD_IS_AI_LANE(&roadInfo, lane) &&
+		!ROAD_IS_PARKING_ALLOWED_AT(&roadInfo, lane) &&
+		ROAD_LANE_DIR(&roadInfo, lane) == wantedDir;
+}
+
+// [A] nearest lane (to 'fromLane') that civ can drive in 'wantedDir', -1 if there is none
+static int FindNearestDrivableLane(DRIVER2_ROAD_INFO& roadInfo, int fromLane, int wantedDir)
+{
+	int numLanes, dist, side, lane;
+
+	numLanes = ROAD_WIDTH_IN_LANES(&roadInfo);
+
+	for (dist = 1; dist < numLanes; dist++)
+	{
+		for (side = 0; side < 2; side++)
+		{
+			lane = side ? fromLane + dist : fromLane - dist;
+
+			if (lane >= 0 && lane < numLanes && IsLaneDrivable(roadInfo, lane, wantedDir))
+				return lane;
+		}
+	}
+
+	return -1;
+}
+
 // [D] [T]
 int GetNextRoadInfo(CAR_DATA* cp, int randomExit, int* turnAngle, int* startDist, CIV_ROUTE_ENTRY* oldNode)
 {
@@ -311,6 +340,8 @@ int GetNextRoadInfo(CAR_DATA* cp, int randomExit, int* turnAngle, int* startDist
 	int tmpNewRoad[2];
 	int tmpNewLane[2];
 	int laneFit[2];
+	int forcedMerge[2];	// [A] lane merge forced by lane direction flip or parking lane
+	int mergeRight[2];
 	short validExitIdx[4];
 
 	int newRoad, newLane, newExit, numExits;
@@ -696,6 +727,9 @@ int GetNextRoadInfo(CAR_DATA* cp, int randomExit, int* turnAngle, int* startDist
 		*turnAngle = 0;
 		newExit = -1;
 		numExits = 0;
+
+		forcedMerge[0] = forcedMerge[1] = 0;
+		mergeRight[0] = mergeRight[1] = 0;
 		
 		if (tmpNewRoad[0] != -1)
 			numExits++;
@@ -776,6 +810,50 @@ int GetNextRoadInfo(CAR_DATA* cp, int randomExit, int* turnAngle, int* startDist
 
 				if (tmpNewLane[roadCnt] < 0)
 					tmpNewLane[roadCnt] = 0;
+
+				// [A] the lane we carry on to can exist but still be unusable:
+				// its direction may be flipped or it may be a parking lane. Force the lane merge then.
+				if (numLanes > 0)
+				{
+					int newOppDir, wantedDir, mergeLane;
+
+					if (roadInfo.straight)
+					{
+						newOppDir = (roadInfo.straight->angle - oldNode->dir) + 1024U & 2048;
+					}
+					else
+					{
+						newOppDir = DIFF_ANGLES(ratan2(px - roadInfo.curve->Midx, pz - roadInfo.curve->Midz), oldNode->dir);
+						newOppDir = (newOppDir < 1) * 2048;
+					}
+
+					// same rule as junction exits: lane direction swaps if the road is flipped against ours
+					wantedDir = (newOppDir != oldOppDir) ? currentLaneDir ^ 1 : currentLaneDir;
+
+					newLane = tmpNewLane[roadCnt];
+
+					if (ROAD_LANE_DIR(&roadInfo, newLane) != wantedDir || ROAD_IS_PARKING_ALLOWED_AT(&roadInfo, newLane))
+					{
+						mergeLane = FindNearestDrivableLane(roadInfo, newLane, wantedDir);
+
+						// if there is nothing to merge to keep the old behaviour
+						if (mergeLane != -1)
+						{
+							// same indicator side rule as in CheckChangeLanes
+							mergeRight[roadCnt] = (wantedDir == 0);
+
+							if (newLane < mergeLane)
+								mergeRight[roadCnt] ^= 1;
+
+							tmpNewLane[roadCnt] = mergeLane;
+							forcedMerge[roadCnt] = 1;
+
+							// make exit with perfectly fitting lane more preferable
+							if (laneFit[roadCnt] == 0)
+								laneFit[roadCnt] = 1;
+						}
+					}
+				}
 				
 				// set this a s correct exit
 				newExit = roadCnt;
@@ -804,7 +882,10 @@ int GetNextRoadInfo(CAR_DATA* cp, int randomExit, int* turnAngle, int* startDist
 			if (laneFit[newExit] != 0)
 			{
 				cp->ai.c.turnNode = GET_NODE_ID(cp, GET_NEXT_NODE(cp, oldNode));
-				cp->ai.c.turnDir = ROAD_LANE_DIR(&roadInfo, laneFit[newExit]);				
+				if (forcedMerge[newExit])
+					cp->ai.c.turnDir = mergeRight[newExit];
+				else
+					cp->ai.c.turnDir = ROAD_LANE_DIR(&roadInfo, laneFit[newExit]);
 			}
 		}
 	}
