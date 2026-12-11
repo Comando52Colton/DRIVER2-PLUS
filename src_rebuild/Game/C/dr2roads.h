@@ -47,10 +47,19 @@ struct DRIVER2_ROAD_INFO
 	char NumLanes;
 	char LaneDirs;
 	char AILanes;
+	char LaneFlip;  // straights only, 0 otherwise
 
 	DRIVER2_STRAIGHT* straight;
 	DRIVER2_CURVE* curve;
 };
+
+// per-slot direction override (overloaded so existing ROAD_LANE_DIR callers don't change)
+static inline int RoadLaneFlip(const DRIVER2_ROAD_INFO* rd, int lane) { return ((u_char)rd->LaneFlip >> lane) & 1; }
+static inline int RoadLaneFlip(const DRIVER2_STRAIGHT* rd, int lane) { return ((u_char)rd->LaneFlip >> lane) & 1; }
+static inline int RoadLaneFlip(const DRIVER2_CURVE*, int) { return 0; }
+
+#define ROAD_LANE_DIR(rd, lane) \
+	((((u_char)(rd)->LaneDirs == 0xFF && (rd)->NumLanes == 1) ? ((lane) & 1) : ROAD_LANE_DIRECTION_BIT(rd, lane)) ^ RoadLaneFlip(rd, lane))
 
 extern ROAD_MAP_LUMP_DATA roadMapLumpData;
 

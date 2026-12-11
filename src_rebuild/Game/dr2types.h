@@ -132,6 +132,7 @@ struct DRIVER2_STRAIGHT
 	char NumLanes;
 	char LaneDirs;
 	char AILanes;
+	char LaneFlip;   // was 'packing': bit N flips direction of lane slot N
 	char packing;
 };
 

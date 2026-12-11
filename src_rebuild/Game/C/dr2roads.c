@@ -418,6 +418,7 @@ int GetSurfaceRoadInfo(DRIVER2_ROAD_INFO* outRoadInfo, int surfId)
 		outRoadInfo->ConnectIdx = straight->ConnectIdx;
 		outRoadInfo->NumLanes = straight->NumLanes;
 		outRoadInfo->LaneDirs = straight->LaneDirs;
+		outRoadInfo->LaneFlip = straight->LaneFlip;
 		outRoadInfo->AILanes = straight->AILanes;
 		return 1;
 	}
@@ -475,6 +476,10 @@ void ProcessStraightsDriver2Lump(char *lump_file, int lump_size)
 {
 	Getlong((char *)&NumDriver2Straights, lump_file);
 	Driver2StraightsPtr = (DRIVER2_STRAIGHT *)(lump_file + 4);
+
+	// [A] the old 'packing' byte comes straight from the lump, so clear it before use
+	for (int s = 0; s < NumDriver2Straights; s++)
+		Driver2StraightsPtr[s].LaneFlip = 0;
 
 	// [A] patch Driver 2 roads
 	if (GameLevel == 0)
@@ -660,11 +665,8 @@ void ProcessStraightsDriver2Lump(char *lump_file, int lump_size)
 						str->NumLanes |= 0x80;
 					}
 
-					//if (RioStraights[grp][i] == 462 || RioStraights[grp][i] - 651U < 2)
-					//{
-						//str->LaneDirs = ROAD_LANE_DIRECTION_BIT(str, 3);
-					//}
-
+					if (RioStraights[grp][i] == 462 || RioStraights[grp][i] - 651U < 2)
+						str->LaneFlip = 1 << 2;   // slot index 2 = "lane 3" on the overlay; slot 3 ("lane 4") untouched
 				}
 				i++;
 			}
