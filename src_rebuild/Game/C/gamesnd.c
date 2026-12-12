@@ -458,6 +458,7 @@ void LoadLevelSFX(int missionNum)
 		case 44: // [A] Damage Control
 			index = SBK_ID_MISSION_30;
 			break;
+		case 21:
 		case 25:
 		case 32:
 			index = SBK_ID_MISSION_32;
@@ -485,7 +486,6 @@ void LoadLevelSFX(int missionNum)
 		case 11:
 		case 12: // [A] Truck to the lock up
 		case 20:
-		case 21:
 		case 56:
 		case 57:
 			index = SBK_ID_TRUCK;

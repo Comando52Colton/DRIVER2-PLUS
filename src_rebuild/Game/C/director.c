@@ -648,30 +648,39 @@ void CameraBar(int CameraCnt)
 
 		switch(PlaybackCamera[idx].cameraview & 7)
 		{
-			case 1:
+			case 1: // Tripod zoomed in cam
 			{
 				red = 0;
 				green = 255;
 				blue = 0;
 				break;
 			}
-			case 0:
+			case 0: // Chase cam
 			{
 				red = 255;
-				green = 0;
-				blue = 0;
+
+				if (PlaybackCamera[idx].angle.pad == 0)  // Player 1 car
+				{
+					green = 0;
+					blue = 0;
+				}
+				else // Other car (made just for fun)
+				{
+					green = 170;
+					blue = 170;
+				}
 				break;
 			}
-			case 2:
+			case 2: // Bumper cam
 			{
 				red = 70;
 
-				if (PlaybackCamera[idx].angle.pad == 0)
+				if (PlaybackCamera[idx].angle.pad == 0)  // Player 1 car
 				{
 					green = 70;
 					blue = 255;
 				}
-				else
+				else // Other car
 				{
 					green = 255;
 					blue = 255;
@@ -679,21 +688,7 @@ void CameraBar(int CameraCnt)
 	
 				break;
 			}
-			case 3:
-			{
-				red = 255;
-				green = 255;
-				blue = 255;
-			}
-			break;
-			case 4:
-			{
-				red = 255;
-				green = 70;
-				blue = 255;
-			}
-			break;
-			case 5:
+			case 5: // Tripod zoomed out cam
 			{
 				red = 255;
 				green = 255;

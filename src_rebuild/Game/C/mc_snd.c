@@ -31,12 +31,12 @@ typedef struct __xa_request
 char missionstarts[47] = {
 	0xFF, 0xFF, 0, 2, 4, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
 	6, 8, 9, 10, 0xFF, 13, 14, 0xFF, 15, 0xFF, 20,
-	21, 22, 24, 27, 29, 0xFF, 31, 33, 35,
-	37, 0xFF, 41, 43, 0xFF, 45, 0xFF, 0xFF, 0xFF,
-	50, 52, 0xFF, 0xFF, 0xFF, 53, 0xFF, 57
+	21, 23, 25, 28, 30, 0xFF, 32, 34, 36,
+	38, 0xFF, 42, 44, 0xFF, 46, 0xFF, 0xFF, 0xFF,
+	51, 53, 0xFF, 0xFF, 0xFF, 54, 0xFF, 58
 };
 
-io id_map[57] =
+io id_map[58] =
 {
 				     // Null
 				     // Surveilance tip off
@@ -59,32 +59,32 @@ io id_map[57] =
 	{15, 0},{16, 1},{16, 2},{18, 3},{18, 4}, // Tail Jericho | 15 - 19
 			         // Pursue Jericho
 	{11, 0},         // Escape the Brazilians | 20
-	{11, 0},         // Casino Getaway | 21
-	{16, 0},{11, 1}, // Beat the train | 22 - 23
-	{20, 0},{12, 1},{13, 2}, // Car Bomb | 24 - 26
-	{21, 0},{31, 1}, // Car Bomb Getaway | 27 - 28
-	{31, 0},{11, 1}, // Bank Job | 29 - 30
+	{31, 0},{11, 1}, // Casino Getaway | 21 - 22
+	{16, 0},{11, 1}, // Beat the train | 23 - 24
+	{20, 0},{12, 1},{13, 2}, // Car Bomb | 25 - 27
+	{21, 0},{31, 1}, // Car Bomb Getaway | 28 - 29
+	{31, 0},{11, 1}, // Bank Job | 30 - 31
 	                 // Steal the ambulance
-	{23, 0},{24, 1}, // Stake out | 31 - 32
-	{55, 0},         // [A] Steal the keys | 33
-	{26, 0},{27, 1},{28, 2}, // C4 Deal | 34 - 36
-	{34, 0},{29, 1},{29, 2},{20, 3}, // Destroy the yard | 37 - 40
+	{23, 0},{24, 1}, // Stake out | 32 - 33
+	{55, 0},         // [A] Steal the keys | 34
+	{26, 0},{27, 1},{28, 2}, // C4 Deal | 35 - 37
+	{34, 0},{29, 1},{29, 2},{20, 3}, // Destroy the yard | 38 - 41
 	                 // Bus Crush
-	{31, 0},{11, 1}, // Steal the cop car | 41 - 42
-	{31, 0},{33, 1}, // Caine's Cash | 43 - 44
+	{31, 0},{11, 1}, // Steal the cop car | 42 - 43
+	{31, 0},{33, 1}, // Caine's Cash | 44 - 45
 	                 // Save Jones
-	{34, 0},{36, 1},{29, 2},{29, 3},{20, 4}, // Boat jump | 45 - 49
+	{34, 0},{36, 1},{29, 2},{29, 3},{20, 4}, // Boat jump | 46 - 50
 									 // Lose the cops
 									 // Jones in trouble
 									 // Chase the gun man
-	{37, 0},{38, 1},				 // Lenny Escaping | 50 - 51
-	{39, 0},						 // Lenny Gets Caught | 52
+	{37, 0},{38, 1},				 // Lenny Escaping | 50 - 52
+	{39, 0},						 // Lenny Gets Caught | 53
 									 // Red River
 							    	 // Chauffer the Wise Guys
 					                 // Change of Plans
-	{34, 0},{29, 1},{29, 2},{20, 3}, // Damage Control | 53 - 56
+	{34, 0},{29, 1},{29, 2},{20, 3}, // Damage Control | 54 - 57
 									 // Escape Rio
-									 // missionstarts end | 57
+									 // missionstarts end | 58
 };
 
 xa_request xa_data[26] = {
@@ -324,8 +324,10 @@ void DoCutsceneSound(void)
 		case 21:
 			if (gInGameCutsceneID == 0)
 				jericho_in_back = 1;
-			break;
 
+			if (gInGameCutsceneID == 1 && cutscene_timer == 80)
+				SetEnvSndVol(rio_alarm, 3000);
+			break;
 		case 23:
 			if (cutscene_timer == 416)
 				Start3DSoundVolPitch(-1, SOUND_BANK_TANNER, 2, car_data[2].hd.where.t[0], -car_data[2].hd.where.t[1], car_data[2].hd.where.t[2], -500, 4068);
@@ -607,13 +609,21 @@ void InitializeMissionSound(void)
 	}
 	else if (GameLevel == 2)
 	{
-		if (gCurrentMissionNumber == 22)
+		if (gCurrentMissionNumber == 21)
+		{
+			rio_alarm = AddEnvSnd(3, 32, SOUND_BANK_MISSION, GetMissionSound(31), -10000, -70188, 273241, 0, 0);
+		}
+		else if (gCurrentMissionNumber == 22)
 		{
 			es_mobile[0] = AddEnvSnd(3, 0, SOUND_BANK_MISSION, 0, -10000, 0, 0, 0, 0);
 		}
 		else if (gCurrentMissionNumber == 24)
 		{
 			AddEnvSnd(3, 0x20, SOUND_BANK_MISSION, GetMissionSound(31), 3000, -37000, 270500, 0, 0);
+		}
+		else if (gCurrentMissionNumber == 25)
+		{
+			AddEnvSnd(3, 0x20, SOUND_BANK_MISSION, GetMissionSound(31), 3000, 152798, 40395, 0, 0);
 		}
 		else if (gCurrentMissionNumber - 54U < 2) // sounds for vegas train in take a ride
 		{
