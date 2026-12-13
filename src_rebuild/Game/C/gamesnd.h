@@ -19,6 +19,7 @@ enum SoundBankIds
 
 	SBK_ID_JERICHO = 19,	// jericho_in_back
 	SBK_ID_JONES = 20,
+	SBK_ID_LENNY = 73,
 
 	SBK_CITY_EFFECTS_START = 21,
 

@@ -132,6 +132,13 @@ int gChaseNumber = 0;
 int gRandomChase = 0;
 int gSubGameNumber = 0;
 
+// [A] Las Vegas multiplayer Take A Ride, extra areas: { day, night }
+// index 0 = North Vegas (gSubGameNumber 2), index 1 = Ghost Town (gSubGameNumber 3)
+static const short VegasTakeARideMissions[2][2] = {
+	{ 66, 67 },		// North Vegas
+	{ 496, 497 },	// Ghost Town
+};
+
 int gMissionLadderPos = 0;
 int gFurthestMission = 0;
 
@@ -239,6 +246,14 @@ void State_GameStart(void* param)
 			RunMissionLadder(1);
 			break;
 		case GAME_TAKEADRIVE:
+
+			if (NumPlayers == 2 && GameLevel == 2 && gSubGameNumber >= 2)
+			{
+				// [A] extra Las Vegas multiplayer areas: 2 = North Vegas, 3 = Ghost Town
+				gCurrentMissionNumber = VegasTakeARideMissions[gSubGameNumber - 2][gWantNight];
+				SetState(STATE_GAMELAUNCH);
+				break;
+			}
 
 			if (NumPlayers == 1)
 				gCurrentMissionNumber = 50;
@@ -510,7 +525,6 @@ void State_MissionLadder(void* param)
 			PlayRender(&RenderArgs);
 
 			SetPleaseWait(NULL);
-			AvailableCheats.cheat5 = true;
 			
 			SetState(STATE_INITFRONTEND);
 

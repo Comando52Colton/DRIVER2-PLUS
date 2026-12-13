@@ -561,6 +561,19 @@ static char gameAreas[64] = {
 #define GAMEMODE_AREA(level, offset, index) gameAreas[offset + level * 2 + index]
 #define GAMEMODE_AREA_NAME(level, offset, index) AREA_NAME(level, GAMEMODE_AREA(level, offset, index))
 
+// [A] Las Vegas multiplayer Take A Ride has 4 areas instead of the usual 2.
+// Entries are indices into areaNames[2]: Downtown, Lakes, North Vegas, Ghost Town.
+// The position in this list is the gSubGameNumber value that the area button sets
+// (see VegasTakeARideMissions in glaunch.c for the mission number of each area).
+#define VEGAS_TAKEARIDE_AREAS	4
+
+static const char vegasTakeARideAreas[VEGAS_TAKEARIDE_AREAS] = { 0, 5, 4, 6 };
+
+static int IsVegasTakeARide(void)
+{
+	return GameType == GAME_TAKEADRIVE && NumPlayers == 2 && GameLevel == 2;
+}
+
 char cutUnlock[] = {
 	2, 2, 2, 4, 5,
 	6, 7, 7, 7, 9,
@@ -3869,8 +3882,36 @@ int GameNameScreen(int bSetup)
 		else
 			offset = (GameType - 4U) * 8;
 
-		strcpy(pCurrScreen->buttons[0].Name, GAMEMODE_AREA_NAME(GameLevel, offset, 0));
-		strcpy(pCurrScreen->buttons[1].Name, GAMEMODE_AREA_NAME(GameLevel, offset, 1));
+		int numAreas = IsVegasTakeARide() ? VEGAS_TAKEARIDE_AREAS : 2;
+
+		// buttons 0 and 1 come from SCRS.BIN, extra ones are cloned from button 1
+		// and stacked below using the same spacing
+		const PSXBUTTON firstBtn = pCurrScreen->buttons[0];
+		const PSXBUTTON secondBtn = pCurrScreen->buttons[1];
+
+		for (int i = 0; i < numAreas; i++)
+		{
+			PSXBUTTON& btn = pCurrScreen->buttons[i];
+
+			if (i >= 2)
+			{
+				btn = secondBtn;
+				btn.y += (secondBtn.y - firstBtn.y) * (i - 1);
+				btn.s_y += (secondBtn.s_y - firstBtn.s_y) * (i - 1);
+				btn.var = FE_MAKEVAR(8, i);	// sets gSubGameNumber
+			}
+
+			// up/down wrap around (button ids are 1-based)
+			btn.u = (i + numAreas - 1) % numAreas + 1;
+			btn.d = (i + 1) % numAreas + 1;
+
+			int area = (numAreas == VEGAS_TAKEARIDE_AREAS) ? vegasTakeARideAreas[i] : GAMEMODE_AREA(GameLevel, offset, i);
+
+			strcpy(btn.Name, AREA_NAME(GameLevel, area));
+		}
+
+		// this screen is shared by all game types, so always set the count
+		pCurrScreen->numButtons = numAreas;
 	}
 
 	return 0;

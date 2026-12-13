@@ -143,7 +143,7 @@ tunnelinfo tunnels;
 // [D] [T]
 void LoadBankFromLump(int bank, int lump)
 {
-	static u_int blockLimit[74] = { 0 };
+	static u_int blockLimit[75] = { 0 };
 
 	int size;
 	char* name;
@@ -407,6 +407,11 @@ void LoadLevelSFX(int missionNum)
 	else if (missionNum - 20U < 2 || missionNum == 25 || missionNum == 39)
 	{
 		LoadBankFromLump(SOUND_BANK_MISSION, SBK_ID_JERICHO);
+		phrase_top = 3;
+	}
+	else if (missionNum == 46)
+	{
+		LoadBankFromLump(SOUND_BANK_MISSION, SBK_ID_LENNY);
 		phrase_top = 3;
 	}
 
@@ -1764,7 +1769,7 @@ void SoundTasks(void)
 		LeadHorn(&car_data[MainPlayer.targetCarId]);		// use target id instead
 
 	// FIXME: move it to MC_SND?
-	if (jericho_in_back != 0 && (gCurrentMissionNumber - 20U < 2 || gCurrentMissionNumber == 25 || gCurrentMissionNumber == 39))
+	if (jericho_in_back != 0 && (gCurrentMissionNumber - 20U < 2 || gCurrentMissionNumber == 25 || gCurrentMissionNumber == 39 || gCurrentMissionNumber == 46))
 	{
 		JerichoSpeak();
 	}

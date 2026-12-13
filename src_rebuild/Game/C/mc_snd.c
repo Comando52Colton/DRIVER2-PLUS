@@ -649,6 +649,10 @@ void InitializeMissionSound(void)
 			holdall = Start3DSoundVolPitch(-1, SOUND_BANK_MISSION, GetMissionSound(39), 0, 0, 0, -10000, 4096);
 			LockChannel(holdall);
 		}
+		else if (gCurrentMissionNumber == 46)
+		{
+			jericho_in_back = 1;
+		}
 	}
 }
 
