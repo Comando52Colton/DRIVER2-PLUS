@@ -378,6 +378,7 @@ int UserReplaySelectScreen(int bSetup);
 int TimeOfDaySelectScreen(int bSetup);
 int DemoScreen(int bSetup);
 int MiniCarsOnOffScreen(int bSetup);
+int VegasTakeARideAreaScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -403,7 +404,8 @@ screenFunc fpUserFunctions[] = {
 	UserReplaySelectScreen,
 	TimeOfDaySelectScreen,
 	DemoScreen,
-	MiniCarsOnOffScreen
+	MiniCarsOnOffScreen,
+	VegasTakeARideAreaScreen	// [A] userFunctionNum 25
 };
 
 char* gfxNames[4] = {
@@ -566,6 +568,9 @@ static char gameAreas[64] = {
 // The position in this list is the gSubGameNumber value that the area button sets
 // (see VegasTakeARideMissions in glaunch.c for the mission number of each area).
 #define VEGAS_TAKEARIDE_AREAS	4
+
+// [A] retail SCRS.BIN screen holding the multiplayer Take A Ride areas for Las Vegas (2 buttons, no user function)
+#define VEGAS_TAKEARIDE_SCREEN	37
 
 static const char vegasTakeARideAreas[VEGAS_TAKEARIDE_AREAS] = { 0, 5, 4, 6 };
 
@@ -938,6 +943,9 @@ void SetupScreenSprts(PSXSCREEN *pScr)
 
 	pNewScreen = NULL;
 	pCurrScreen = pScr;
+
+	printWarning("FE screen %d: userFunc=%d numButtons=%d first='%s'\n",
+		(int)(pScr - PsxScreens), pScr->userFunctionNum, pScr->numButtons, pScr->buttons[0].Name);
 
 	if (pScr->userFunctionNum == 0 || pScr->userFunctionNum == 128)
 	{
@@ -1358,6 +1366,14 @@ void LoadFrontendScreens(int full)
 		PsxScreens[4].buttons[0].action = FE_MAKEVAR(BTN_NEXT_SCREEN, 39);
 		PsxScreens[4].buttons[0].var = -1;
 		PsxScreens[39].userFunctionNum = 21;		// UserReplaySelectScreen
+
+		// [A] extra areas for multiplayer Take A Ride in Las Vegas
+		if (iNumScreens > VEGAS_TAKEARIDE_SCREEN &&
+			PsxScreens[VEGAS_TAKEARIDE_SCREEN].userFunctionNum == 0 &&
+			PsxScreens[VEGAS_TAKEARIDE_SCREEN].numButtons == 2)
+		{
+			PsxScreens[VEGAS_TAKEARIDE_SCREEN].userFunctionNum = 25;	// VegasTakeARideAreaScreen
+		}
 #endif // PSX
 
 #if ENABLE_BONUS_CONTENT
@@ -3870,7 +3886,7 @@ int GameNameScreen(int bSetup)
 
 	if (bSetup) 
 	{
-		
+
 		if (GameType == GAME_TAKEADRIVE && NumPlayers == 2) 
 			offset = 48;
 		else if (GameType == GAME_COPSANDROBBERS)
@@ -3979,6 +3995,52 @@ int BuildButtonsVertical(int count, int xStart, int yStart)
 	pCurrScreen->numButtons = numButtons;
 
 	return numButtons;
+}
+
+// [A] Multiplayer Take A Ride area screen for Las Vegas.
+// SCRS.BIN only has two buttons on it (Downtown, The Lakes), so build four here:
+// Downtown, The Lakes, North Vegas and Ghost Town. Button N sets gSubGameNumber = N.
+int VegasTakeARideAreaScreen(int bSetup)
+{
+	if (bSetup)
+	{
+		// leave the screen alone for anything but multiplayer Take A Ride
+		if (GameType != GAME_TAKEADRIVE || NumPlayers != 2)
+		{
+			if (pCurrScreen->numButtons > 2)
+				pCurrScreen->numButtons = 2;
+
+			return 0;
+		}
+
+		const PSXBUTTON firstBtn = pCurrScreen->buttons[0];
+		const PSXBUTTON secondBtn = pCurrScreen->buttons[1];
+
+		for (int i = 0; i < VEGAS_TAKEARIDE_AREAS; i++)
+		{
+			PSXBUTTON& btn = pCurrScreen->buttons[i];
+
+			// extra buttons are cloned from button 1 and stacked below with the same spacing
+			if (i >= 2)
+			{
+				btn = secondBtn;
+				btn.y += (secondBtn.y - firstBtn.y) * (i - 1);
+				btn.s_y += (secondBtn.s_y - firstBtn.s_y) * (i - 1);
+			}
+
+			btn.var = FE_MAKEVAR(8, i);	// sets gSubGameNumber
+
+			// up/down wrap around (button ids are 1-based)
+			btn.u = (i + VEGAS_TAKEARIDE_AREAS - 1) % VEGAS_TAKEARIDE_AREAS + 1;
+			btn.d = (i + 1) % VEGAS_TAKEARIDE_AREAS + 1;
+
+			strcpy(btn.Name, AREA_NAME(2, vegasTakeARideAreas[i]));
+		}
+
+		pCurrScreen->numButtons = VEGAS_TAKEARIDE_AREAS;
+	}
+
+	return 0;
 }
 
 #ifndef PSX
