@@ -153,6 +153,10 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 	int position;
 	SCORE_ENTRY *table;
 
+	// [A] the score tables only have 2 slots per city; extra multiplayer areas (gSubGameNumber 2-3) have no table
+	if (gSubGameNumber > 1)
+		return -1;
+
 	switch (GameType)
 	{
 	case GAME_GETAWAY:

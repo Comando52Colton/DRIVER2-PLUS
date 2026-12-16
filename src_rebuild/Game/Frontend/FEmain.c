@@ -378,7 +378,7 @@ int UserReplaySelectScreen(int bSetup);
 int TimeOfDaySelectScreen(int bSetup);
 int DemoScreen(int bSetup);
 int MiniCarsOnOffScreen(int bSetup);
-int VegasTakeARideAreaScreen(int bSetup);
+int VegasAreaScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -405,7 +405,7 @@ screenFunc fpUserFunctions[] = {
 	TimeOfDaySelectScreen,
 	DemoScreen,
 	MiniCarsOnOffScreen,
-	VegasTakeARideAreaScreen	// [A] userFunctionNum 25
+	VegasAreaScreen		// [A] userFunctionNum 25
 };
 
 char* gfxNames[4] = {
@@ -465,7 +465,7 @@ char* CutSceneNames[28] =
 	M_LTXT_ID(MTXT_Credits),
 };
 
-char *areaNames[4][8] = {
+char *areaNames[4][9] = {
 	{
 		M_LTXT_ID(MTXT_Downtown),
 		M_LTXT_ID(MTXT_Wrigleyville),
@@ -475,6 +475,7 @@ char *areaNames[4][8] = {
 		M_LTXT_ID(MTXT_UkrainianVillage),
 		M_LTXT_ID(MTXT_RiverNorth),
 		M_LTXT_ID(MTXT_CabriniGreen),
+		M_LTXT_ID(MTXT_Chinatown),
 	},
 	{
 		M_LTXT_ID(MTXT_NecropolisdeColon),
@@ -484,6 +485,7 @@ char *areaNames[4][8] = {
 		M_LTXT_ID(MTXT_Vedado),
 		M_LTXT_ID(MTXT_Plaza),
 		M_LTXT_ID(MTXT_PlazadelaRevolucion),
+		NULL,
 		NULL,
 	},
 	{
@@ -495,6 +497,7 @@ char *areaNames[4][8] = {
 		M_LTXT_ID(MTXT_Lakes),
 		M_LTXT_ID(MTXT_GhostTown),
 		NULL,
+		NULL,
 	},
 	{
 		M_LTXT_ID(MTXT_Centro),
@@ -504,6 +507,7 @@ char *areaNames[4][8] = {
 		M_LTXT_ID(MTXT_PracadaBandeira),
 		M_LTXT_ID(MTXT_Leblon),
 		M_LTXT_ID(MTXT_Flamengo),
+		NULL,
 		NULL,
 	},
 };
@@ -519,7 +523,7 @@ static char gameAreas[64] = {
 	2, 3, // Greektown, Grant Park
 	0, 2, // Necropolis de Colon, Old Havana
 	2, 3, // Lakeside, Mid Strip
-	1, 2, // Copacabana, Santa Tereza
+	1, 0, // Copacabana, Centro
 
 	// Checkpoint (16-22)
 	0, 4, // Downtown, Meigs Field
@@ -563,20 +567,45 @@ static char gameAreas[64] = {
 #define GAMEMODE_AREA(level, offset, index) gameAreas[offset + level * 2 + index]
 #define GAMEMODE_AREA_NAME(level, offset, index) AREA_NAME(level, GAMEMODE_AREA(level, offset, index))
 
-// [A] Las Vegas multiplayer Take A Ride has 4 areas instead of the usual 2.
-// Entries are indices into areaNames[2]: Downtown, Lakes, North Vegas, Ghost Town.
-// The position in this list is the gSubGameNumber value that the area button sets
-// (see VegasTakeARideMissions in glaunch.c for the mission number of each area).
-#define VEGAS_TAKEARIDE_AREAS	4
+// [A] Las Vegas multiplayer area screens (Take A Ride, Checkpoint, Capture the Flag) have 4 areas instead of 2.
+// Entries are indices into areaNames[2]. The position in a list is the gSubGameNumber that the area button sets,
+// which glaunch.c turns into the mission number:
+//   Take A Ride:     VegasTakeARideMissions table in glaunch.c
+//   Checkpoint:      228 + 16 + night * 4 + sub  (day 244-247, night 248-251)
+//   Capture the Flag: 352 + 16 + sub            (368-371)
+#define VEGAS_AREAS	4
 
-// [A] retail SCRS.BIN screen holding the multiplayer Take A Ride areas for Las Vegas (2 buttons, no user function)
-#define VEGAS_TAKEARIDE_SCREEN	37
+static const char vegasTakeARideAreas[VEGAS_AREAS] = { 0, 5, 4, 6 };	// Downtown, Lakes, North Vegas, Ghost Town
+static const char vegasCheckpointAreas[VEGAS_AREAS] = { 6, 4, 0, 5 };	// Ghost Town, North Vegas, Downtown, Lakes
+static const char vegasCaptureFlagAreas[VEGAS_AREAS] = { 5, 6, 0, 4 };	// Lakes, Ghost Town, Downtown, North Vegas
 
-static const char vegasTakeARideAreas[VEGAS_TAKEARIDE_AREAS] = { 0, 5, 4, 6 };
+// [A] retail SCRS.BIN screens that hold the Las Vegas multiplayer areas (2 buttons, no user function).
+// Find a screen's number with the 'FE screen' log line in SetupScreenSprts; -1 = not set up yet.
+static const short vegasAreaScreens[] = {
+	37,	// Take A Ride
+	-1,	// Checkpoint
+	-1,	// Capture the Flag
+};
 
-static int IsVegasTakeARide(void)
+#define NUM_VEGAS_AREA_SCREENS	(int)(sizeof(vegasAreaScreens) / sizeof(vegasAreaScreens[0]))
+
+// returns the 4 area indices for the current multiplayer game in Las Vegas, or NULL if it keeps 2 areas
+static const char* GetVegasAreas(void)
 {
-	return GameType == GAME_TAKEADRIVE && NumPlayers == 2 && GameLevel == 2;
+	if (NumPlayers != 2 || GameLevel != 2)
+		return NULL;
+
+	switch (GameType)
+	{
+		case GAME_TAKEADRIVE:
+			return vegasTakeARideAreas;
+		case GAME_CHECKPOINT:
+			return vegasCheckpointAreas;
+		case GAME_CAPTURETHEFLAG:
+			return vegasCaptureFlagAreas;
+	}
+
+	return NULL;
 }
 
 char cutUnlock[] = {
@@ -944,8 +973,10 @@ void SetupScreenSprts(PSXSCREEN *pScr)
 	pNewScreen = NULL;
 	pCurrScreen = pScr;
 
+#if defined(_DEBUG) || defined(DEBUG_OPTIONS)
 	printWarning("FE screen %d: userFunc=%d numButtons=%d first='%s'\n",
 		(int)(pScr - PsxScreens), pScr->userFunctionNum, pScr->numButtons, pScr->buttons[0].Name);
+#endif
 
 	if (pScr->userFunctionNum == 0 || pScr->userFunctionNum == 128)
 	{
@@ -1367,12 +1398,17 @@ void LoadFrontendScreens(int full)
 		PsxScreens[4].buttons[0].var = -1;
 		PsxScreens[39].userFunctionNum = 21;		// UserReplaySelectScreen
 
-		// [A] extra areas for multiplayer Take A Ride in Las Vegas
-		if (iNumScreens > VEGAS_TAKEARIDE_SCREEN &&
-			PsxScreens[VEGAS_TAKEARIDE_SCREEN].userFunctionNum == 0 &&
-			PsxScreens[VEGAS_TAKEARIDE_SCREEN].numButtons == 2)
+		// [A] extra areas for the multiplayer area screens in Las Vegas
+		for (int i = 0; i < NUM_VEGAS_AREA_SCREENS; i++)
 		{
-			PsxScreens[VEGAS_TAKEARIDE_SCREEN].userFunctionNum = 25;	// VegasTakeARideAreaScreen
+			int scr = vegasAreaScreens[i];
+
+			if (scr >= 0 && scr < iNumScreens &&
+				PsxScreens[scr].userFunctionNum == 0 &&
+				PsxScreens[scr].numButtons == 2)
+			{
+				PsxScreens[scr].userFunctionNum = 25;	// VegasAreaScreen
+			}
 		}
 #endif // PSX
 
@@ -3898,7 +3934,8 @@ int GameNameScreen(int bSetup)
 		else
 			offset = (GameType - 4U) * 8;
 
-		int numAreas = IsVegasTakeARide() ? VEGAS_TAKEARIDE_AREAS : 2;
+		const char* vegasAreas = GetVegasAreas();
+		int numAreas = vegasAreas ? VEGAS_AREAS : 2;
 
 		// buttons 0 and 1 come from SCRS.BIN, extra ones are cloned from button 1
 		// and stacked below using the same spacing
@@ -3921,7 +3958,7 @@ int GameNameScreen(int bSetup)
 			btn.u = (i + numAreas - 1) % numAreas + 1;
 			btn.d = (i + 1) % numAreas + 1;
 
-			int area = (numAreas == VEGAS_TAKEARIDE_AREAS) ? vegasTakeARideAreas[i] : GAMEMODE_AREA(GameLevel, offset, i);
+			int area = vegasAreas ? vegasAreas[i] : GAMEMODE_AREA(GameLevel, offset, i);
 
 			strcpy(btn.Name, AREA_NAME(GameLevel, area));
 		}
@@ -3997,15 +4034,17 @@ int BuildButtonsVertical(int count, int xStart, int yStart)
 	return numButtons;
 }
 
-// [A] Multiplayer Take A Ride area screen for Las Vegas.
-// SCRS.BIN only has two buttons on it (Downtown, The Lakes), so build four here:
-// Downtown, The Lakes, North Vegas and Ghost Town. Button N sets gSubGameNumber = N.
-int VegasTakeARideAreaScreen(int bSetup)
+// [A] Multiplayer area screens for Las Vegas (Take A Ride, Checkpoint, Capture the Flag).
+// SCRS.BIN only has two buttons on these screens, so build four here. The areas come from
+// the lists at the top of the file, and button N sets gSubGameNumber = N.
+int VegasAreaScreen(int bSetup)
 {
 	if (bSetup)
 	{
-		// leave the screen alone for anything but multiplayer Take A Ride
-		if (GameType != GAME_TAKEADRIVE || NumPlayers != 2)
+		const char* vegasAreas = GetVegasAreas();
+
+		// leave the screen alone unless it's one of the Las Vegas multiplayer games
+		if (vegasAreas == NULL)
 		{
 			if (pCurrScreen->numButtons > 2)
 				pCurrScreen->numButtons = 2;
@@ -4016,7 +4055,7 @@ int VegasTakeARideAreaScreen(int bSetup)
 		const PSXBUTTON firstBtn = pCurrScreen->buttons[0];
 		const PSXBUTTON secondBtn = pCurrScreen->buttons[1];
 
-		for (int i = 0; i < VEGAS_TAKEARIDE_AREAS; i++)
+		for (int i = 0; i < VEGAS_AREAS; i++)
 		{
 			PSXBUTTON& btn = pCurrScreen->buttons[i];
 
@@ -4031,13 +4070,13 @@ int VegasTakeARideAreaScreen(int bSetup)
 			btn.var = FE_MAKEVAR(8, i);	// sets gSubGameNumber
 
 			// up/down wrap around (button ids are 1-based)
-			btn.u = (i + VEGAS_TAKEARIDE_AREAS - 1) % VEGAS_TAKEARIDE_AREAS + 1;
-			btn.d = (i + 1) % VEGAS_TAKEARIDE_AREAS + 1;
+			btn.u = (i + VEGAS_AREAS - 1) % VEGAS_AREAS + 1;
+			btn.d = (i + 1) % VEGAS_AREAS + 1;
 
-			strcpy(btn.Name, AREA_NAME(2, vegasTakeARideAreas[i]));
+			strcpy(btn.Name, AREA_NAME(2, vegasAreas[i]));
 		}
 
-		pCurrScreen->numButtons = VEGAS_TAKEARIDE_AREAS;
+		pCurrScreen->numButtons = VEGAS_AREAS;
 	}
 
 	return 0;

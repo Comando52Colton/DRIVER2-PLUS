@@ -225,6 +225,7 @@ enum MissionStrId
 	MTXT_UkrainianVillage,
 	MTXT_RiverNorth,
 	MTXT_CabriniGreen,
+	MTXT_Chinatown,
 
 	MTXT_NecropolisdeColon,
 	MTXT_Capitolio,
