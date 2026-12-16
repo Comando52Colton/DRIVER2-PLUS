@@ -249,6 +249,7 @@ enum MissionStrId
 	MTXT_PracadaBandeira,
 	MTXT_Leblon,
 	MTXT_Flamengo,
+	MTXT_Botafogo,
 };
 
 #define MISSION_NAMES_START			MTXT_MRedRiver
@@ -258,7 +259,7 @@ enum MissionStrId
 #define CUTSCENE_NAMES_COUNT		(MTXT_Credits - CUTSCENE_NAMES_START + 1)
 
 #define MINIGAME_NAMES_START		MTXT_Downtown
-#define MINIGAME_NAMES_COUNT		(MTXT_Flamengo - MINIGAME_NAMES_START + 1)
+#define MINIGAME_NAMES_COUNT		(MTXT_Botafogo - MINIGAME_NAMES_START + 1)
 
 #ifndef PSX
 

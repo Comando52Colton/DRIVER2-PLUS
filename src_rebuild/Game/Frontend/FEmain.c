@@ -507,7 +507,7 @@ char *areaNames[4][9] = {
 		M_LTXT_ID(MTXT_PracadaBandeira),
 		M_LTXT_ID(MTXT_Leblon),
 		M_LTXT_ID(MTXT_Flamengo),
-		NULL,
+		M_LTXT_ID(MTXT_Botafogo),
 		NULL,
 	},
 };
@@ -571,8 +571,8 @@ static char gameAreas[64] = {
 // Entries are indices into areaNames[2]. The position in a list is the gSubGameNumber that the area button sets,
 // which glaunch.c turns into the mission number:
 //   Take A Ride:     VegasTakeARideMissions table in glaunch.c
-//   Checkpoint:      228 + 16 + night * 4 + sub  (day 244-247, night 248-251)
-//   Capture the Flag: 352 + 16 + sub            (368-371)
+//   Checkpoint:      228 + 16 + sub  (244-247)
+//   Capture the Flag: 352 + 16 + sub     (368-371)
 #define VEGAS_AREAS	4
 
 static const char vegasTakeARideAreas[VEGAS_AREAS] = { 0, 5, 4, 6 };	// Downtown, Lakes, North Vegas, Ghost Town
@@ -583,8 +583,6 @@ static const char vegasCaptureFlagAreas[VEGAS_AREAS] = { 5, 6, 0, 4 };	// Lakes,
 // Find a screen's number with the 'FE screen' log line in SetupScreenSprts; -1 = not set up yet.
 static const short vegasAreaScreens[] = {
 	37,	// Take A Ride
-	-1,	// Checkpoint
-	-1,	// Capture the Flag
 };
 
 #define NUM_VEGAS_AREA_SCREENS	(int)(sizeof(vegasAreaScreens) / sizeof(vegasAreaScreens[0]))
