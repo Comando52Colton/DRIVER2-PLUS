@@ -606,6 +606,22 @@ static const char* GetVegasAreas(void)
 	return NULL;
 }
 
+// [A] Quick Chase has an area screen after picking the city: { original area, new area } per city.
+// Entries are indices into areaNames[city]. The position is the gSubGameNumber that the area button sets,
+// so the missions are 70 + city * 8 + sub (70/71, 78/79, 86/87, 94/95).
+static const char quickChaseAreas[4][2] = {
+	{ 0, 5 },	// Chicago: Downtown, Ukrainian Village
+	{ 6, 4 },	// Havana: Plaza de la Revolucion, Vedado
+	{ 3, 0 },	// Las Vegas: Mid Strip, Downtown
+	{ 0, 7 },	// Rio: Centro, Botafogo
+};
+
+// [A] retail SCRS.BIN screen with the Quick Chase city buttons (they start the game directly)
+#define QUICKCHASE_CITY_SCREEN	11
+
+// [A] retail SCRS.BIN screen shared by the single player area choices (Game 1 / Game 2)
+#define AREA_SCREEN				7
+
 char cutUnlock[] = {
 	2, 2, 2, 4, 5,
 	6, 7, 7, 7, 9,
@@ -954,6 +970,27 @@ void SetupBackgroundPolys(void)
 SPRT HighlightSprt;
 POLY_FT4 HighlightDummy;
 
+// [A] Quick Chase and Survival share one city screen whose buttons start the game right away.
+// Quick Chase gets an area screen after the city, Survival keeps starting the game directly,
+// so the button action is picked each time the screen is shown.
+static void SetupQuickChaseCityScreen(PSXSCREEN* pScr)
+{
+	if (pScr != &PsxScreens[QUICKCHASE_CITY_SCREEN] || pScr->numButtons != 4)
+		return;
+
+	const int startGame = FE_MAKEVAR(BTN_START_GAME, 0);
+	const int areaScreen = FE_MAKEVAR(BTN_NEXT_SCREEN, AREA_SCREEN);
+
+	for (int i = 0; i < 4; i++)
+	{
+		int& action = pScr->buttons[i].action;
+
+		// only touch buttons that are the ones we know about
+		if (action == startGame || action == areaScreen)
+			action = (GameType == GAME_PURSUIT) ? areaScreen : startGame;
+	}
+}
+
 // [D] [T]
 void SetupScreenSprts(PSXSCREEN *pScr)
 {
@@ -970,6 +1007,8 @@ void SetupScreenSprts(PSXSCREEN *pScr)
 
 	pNewScreen = NULL;
 	pCurrScreen = pScr;
+
+	SetupQuickChaseCityScreen(pScr);
 
 #if defined(_DEBUG) || defined(DEBUG_OPTIONS)
 	printWarning("FE screen %d: userFunc=%d numButtons=%d first='%s'\n",
@@ -3933,6 +3972,7 @@ int GameNameScreen(int bSetup)
 			offset = (GameType - 4U) * 8;
 
 		const char* vegasAreas = GetVegasAreas();
+		const char* chaseAreas = (GameType == GAME_PURSUIT) ? quickChaseAreas[GameLevel] : NULL;
 		int numAreas = vegasAreas ? VEGAS_AREAS : 2;
 
 		// buttons 0 and 1 come from SCRS.BIN, extra ones are cloned from button 1
@@ -3956,7 +3996,7 @@ int GameNameScreen(int bSetup)
 			btn.u = (i + numAreas - 1) % numAreas + 1;
 			btn.d = (i + 1) % numAreas + 1;
 
-			int area = vegasAreas ? vegasAreas[i] : GAMEMODE_AREA(GameLevel, offset, i);
+			int area = vegasAreas ? vegasAreas[i] : (chaseAreas ? chaseAreas[i] : GAMEMODE_AREA(GameLevel, offset, i));
 
 			strcpy(btn.Name, AREA_NAME(GameLevel, area));
 		}

@@ -126,6 +126,11 @@ SPEECH_QUEUE gSpeechQueue;
 static char cop_bank = 0;
 char phrase_top = 0;
 
+// [A] set while the 321 countdown sound bank sits in the mission sound bank.
+// Handle321Go clears MissionHeader->type & 4 once the countdown is over, so it can't be used later to tell.
+static int gMissionBankIsCountdown = 0;
+
+
 static othercarsound siren_noise[MAX_SIREN_NOISES];
 static othercarsound car_noise[MAX_CAR_NOISES];
 static int loudhail_time = 0;
@@ -499,8 +504,10 @@ void LoadLevelSFX(int missionNum)
 			index = 0;
 	}
 
-	if (MissionHeader->type & 4) // [A] Driving Games 321 Countdown sounds
-		index = SBK_ID_COUNTDOWN;
+	gMissionBankIsCountdown = (MissionHeader->type & 4) != 0;
+	
+		if (gMissionBankIsCountdown) // [A] Driving Games 321 Countdown sounds
+			index = SBK_ID_COUNTDOWN;
 
 	// mission bank	
 	if (index != 0)
@@ -978,6 +985,11 @@ void BodSay(int phrase)
 // [D] [T]
 void MissionSay(int phrase)
 {
+	// [A] Driving Games load the 321 countdown sounds into the mission sound bank,
+    // so there is no mission speech to play and any phrase would play a countdown beep instead
+	if (gMissionBankIsCountdown)
+		return;
+
 	phrase = GetMissionSound(phrase);
 
 	if (phrase != -1)
@@ -1050,7 +1062,8 @@ void DoDopplerSFX(void)
 			}
 			else if (car_ptr->controlType == CONTROL_TYPE_PURSUER_AI ||
 				car_ptr->controlType == CONTROL_TYPE_LEAD_AI ||
-				car_ptr->controlType == CONTROL_TYPE_CUTSCENE && SilenceThisCar(i) == 0)
+				car_ptr->controlType == CONTROL_TYPE_CUTSCENE && SilenceThisCar(i) == 0 ||
+				IsCountdownTargetCar(car_ptr))	// [A] target car engine is running during the 321 countdown
 			{
 				dist = jsqrt(dx * dx + dz * dz);
 			}
@@ -1113,10 +1126,12 @@ void DoDopplerSFX(void)
 
 		// play car music
 		// vans in 'Caine's Compound' should not listen to it
+		// [A] mission target cars in Driving Games (e.g. the Quick Chase car) never play it, even if they sit in slot 1
 		if (gCurrentMissionNumber != 7 && 
 			car_ptr->controlType == CONTROL_TYPE_CIV_AI && 
 			car_ptr->ap.model > 0 && car_ptr->ap.model < (MAX_CAR_RESIDENT_MODELS-2) &&
-			indexlist[i] == 1)
+			indexlist[i] == 1 &&
+			!(car_ptr->inform != NULL && GameType != GAME_MISSION))
 		{
 			siren = 1;
 		}
@@ -1344,7 +1359,8 @@ void DoDopplerSFX(void)
 			LockChannel(car_noise[j].chan);
 		}
 
-		if (car_data[car].controlType == CONTROL_TYPE_CIV_AI)
+		// [A] a countdown target car is as loud as it will be once it starts driving
+		if (car_data[car].controlType == CONTROL_TYPE_CIV_AI && !IsCountdownTargetCar(&car_data[car]))
 			volume = -7000;
 		else
 			volume = -6250;

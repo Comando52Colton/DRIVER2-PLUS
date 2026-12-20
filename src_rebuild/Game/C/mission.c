@@ -2959,6 +2959,13 @@ int Handle321Go(void)
 	return 0;
 }
 
+// [A] true for mission target cars (the car to chase etc.) while the 321 countdown is running.
+// These start out as parked cars, so without this they would have their lights off and no exhaust smoke.
+int IsCountdownTargetCar(CAR_DATA* cp)
+{
+	return MissionHeader != NULL && (MissionHeader->type & 0x4) && cp->inform != NULL;
+}
+
 
 extern int test42;	// why 42?
 

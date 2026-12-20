@@ -1627,7 +1627,8 @@ void DrawCar(CAR_DATA* cp, int view)
 	{
 		if (cp->controlType == CONTROL_TYPE_CIV_AI)
 		{
-			if (cp->ai.c.thrustState != CIV_AI_THRUST_STOP || (cp->ai.c.ctrlState != CIV_AI_CTRL_PARKED && cp->ai.c.ctrlState != CIV_AI_CTRL_EMPTY && cp->ai.c.ctrlState != CIV_AI_CTRL_STOP_AT_NODE))
+			if (cp->ai.c.thrustState != CIV_AI_THRUST_STOP || (cp->ai.c.ctrlState != CIV_AI_CTRL_PARKED && cp->ai.c.ctrlState != CIV_AI_CTRL_EMPTY && cp->ai.c.ctrlState != CIV_AI_CTRL_STOP_AT_NODE) ||
+				IsCountdownTargetCar(cp))	// [A] target car lights are on during the 321 countdown
 				AddNightLights(cp);
 		}
 		else if (SilenceThisCar(cp->id) == 0)

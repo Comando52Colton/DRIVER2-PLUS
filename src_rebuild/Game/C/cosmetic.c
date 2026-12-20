@@ -706,7 +706,9 @@ void AddExhaustSmoke(CAR_DATA *cp, int black_smoke, int WheelSpeed)
 
 	D_CHECK_ERROR(cp < car_data, "Invalid car");
 
-	if (cp->controlType ==  CONTROL_TYPE_CIV_AI && cp->ai.c.thrustState == CIV_AI_THRUST_STOP && (cp->ai.c.ctrlState == CIV_AI_CTRL_PARKED || cp->ai.c.ctrlState == CIV_AI_CTRL_EMPTY))
+	// [A] target cars keep smoking during the 321 countdown even though they are still parked
+	if (cp->controlType ==  CONTROL_TYPE_CIV_AI && cp->ai.c.thrustState == CIV_AI_THRUST_STOP && (cp->ai.c.ctrlState == CIV_AI_CTRL_PARKED || cp->ai.c.ctrlState == CIV_AI_CTRL_EMPTY) &&
+		!IsCountdownTargetCar(cp))
 		return;
 
 	if (WheelSpeed > 512 * 64)
