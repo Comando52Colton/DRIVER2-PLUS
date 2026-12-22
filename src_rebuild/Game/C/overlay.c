@@ -546,23 +546,29 @@ void DrawDrivingGameOverlays(void)
 	switch (GameType) 
 	{
 		case GAME_GETAWAY:
-			table = &ScoreTables.GetawayTable[GameLevel][gSubGameNumber][0];
+			table = GetGetawayTable(GameLevel, gSubGameNumber);	// [A] 4 areas per city
 
-			x = PrintString(G_LTXT(GTXT_Best), gOverlayXPos, 60);
-			PrintScoreTableTime(x + 3, 60, table->time);
+			if (table != NULL)
+			{
+				x = PrintString(G_LTXT(GTXT_Best), gOverlayXPos, 60);
+				PrintScoreTableTime(x + 3, 60, table->time);
+			}
 			break;
 		case GAME_CHECKPOINT:
 
 			if (NumPlayers == 1) 
 			{
-				table = &ScoreTables.CheckpointTable[GameLevel][gSubGameNumber][0];
+				table = GetCheckpointTable(GameLevel, gSubGameNumber);	// [A] 4 areas per city
 				x = PrintStringRightAligned(G_LTXT(GTXT_Checks), gOverlayXOppPos + 70, 16);
 
 				sprintf(string, "%d/5", gPlayerScore.items);
 				PrintString(string, x + 3, 16);
 
-				x = PrintString(G_LTXT(GTXT_Best), gOverlayXPos, 36);
-				PrintScoreTableTime(x + 3, 36, table->time);
+				if (table != NULL)
+				{
+					x = PrintString(G_LTXT(GTXT_Best), gOverlayXPos, 36);
+					PrintScoreTableTime(x + 3, 36, table->time);
+				}
 			}
 			else
 			{

@@ -46,7 +46,14 @@ struct CONFIG_SAVE_HEADER
 	int gSubtitles;
 	ACTIVE_CHEATS AvailableCheats;
 	int reserved[6];
+
+	// [A] added after the original fields so existing config.dat files still load.
+	// Old files are shorter, the magic tells them apart.
+	u_int extraScoresMagic;
+	EXTRA_SCORE_TABLES ExtraScoreTables;
 };
+
+#define EXTRA_SCORES_MAGIC	0x53435845
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -146,6 +153,9 @@ void LoadCurrentProfile(int init)
 		fseek(fp, 0, SEEK_END);
 		fileSize = ftell(fp);
 		fseek(fp, 0, SEEK_SET);
+
+		// [A] older config files are shorter than the current format, so don't leave stale data behind them
+		ClearMem((char*)_other_buffer, CalcConfigDataSize());
 
 		fread((char*)_other_buffer, 1, fileSize, fp);
 
@@ -461,6 +471,9 @@ int SaveConfigData(char* buffer)
 
 	header->ScoreTables = ScoreTables;
 
+	header->extraScoresMagic = EXTRA_SCORES_MAGIC;
+	header->ExtraScoreTables = ExtraScoreTables;
+
 	return sizeof(CONFIG_SAVE_HEADER);
 }
 
@@ -491,6 +504,10 @@ int LoadConfigData(char* buffer)
 	Pads[1].mappings = header->PadMapping[1];
 
 	ScoreTables = header->ScoreTables;
+
+	// [A] files saved before the extra areas existed keep the empty tables
+	if (header->extraScoresMagic == EXTRA_SCORES_MAGIC)
+		ExtraScoreTables = header->ExtraScoreTables;
 
 	return 1;
 }

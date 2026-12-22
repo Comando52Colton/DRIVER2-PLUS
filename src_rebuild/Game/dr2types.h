@@ -884,6 +884,14 @@ struct SCORE_TABLES
 	SCORE_ENTRY SurvivalTable[4][1][5];
 };
 
+// [A] score tables for areas 2-3 of single player Getaway and Checkpoint.
+// Kept apart from SCORE_TABLES so the layout of existing config.dat files doesn't change.
+struct EXTRA_SCORE_TABLES
+{
+	SCORE_ENTRY GetawayTable[4][2][5];
+	SCORE_ENTRY CheckpointTable[4][2][5];
+};
+
 struct PLAYER_SCORE
 {
 	int time;

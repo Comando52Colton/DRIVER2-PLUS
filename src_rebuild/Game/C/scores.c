@@ -5,6 +5,7 @@
 #include "loadsave.h"
 
 SCORE_TABLES ScoreTables;
+EXTRA_SCORE_TABLES ExtraScoreTables;	// [A]
 PLAYER_SCORE gPlayerScore;
 
 // [D] [T]
@@ -27,6 +28,13 @@ void InitialiseScoreTables(void)
 			ResetTable(ScoreTables.GateRaceTable[i][j]);
 
 		ResetTable(ScoreTables.SurvivalTable[i][0]);
+
+		// [A] areas 2-3 of Getaway and Checkpoint
+		for (j = 0; j < 2; j++)
+		{
+			ResetTable(ExtraScoreTables.GetawayTable[i][j]);
+			ResetTable(ExtraScoreTables.CheckpointTable[i][j]);
+		}
 	}
 
 	gPlayerScore.time = 0;
@@ -153,14 +161,15 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 	int position;
 	SCORE_ENTRY *table;
 
-	// [A] the score tables only have 2 slots per city; extra multiplayer areas (gSubGameNumber 2-3) have no table
-	if (gSubGameNumber > 1)
+	// [A] Getaway and Checkpoint have 4 areas per city, all other games only have 2.
+	// Anything else (e.g. extra multiplayer areas) has no table.
+	if (gSubGameNumber < 0 || (gSubGameNumber > 1 && (gSubGameNumber > 3 || (GameType != GAME_GETAWAY && GameType != GAME_CHECKPOINT))))
 		return -1;
 
 	switch (GameType)
 	{
 	case GAME_GETAWAY:
-		table = ScoreTables.GetawayTable[GameLevel][gSubGameNumber];
+		table = GetGetawayTable(GameLevel, gSubGameNumber);
 		position = CheckGetawayPlacing(table);
 		break;
 	case GAME_GATERACE:
@@ -168,7 +177,7 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 		position = CheckTrailblazerPlacing(table);
 		break;
 	case GAME_CHECKPOINT:
-		table = ScoreTables.CheckpointTable[GameLevel][gSubGameNumber];
+		table = GetCheckpointTable(GameLevel, gSubGameNumber);
 		position = CheckCheckpointPlacing(table);
 		break;
 	case GAME_TRAILBLAZER:
@@ -187,6 +196,24 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 		*tablept = table;
 
 	return position;
+}
+
+// [A] returns the Getaway table of an area (0-1 in ScoreTables, 2-3 in ExtraScoreTables), or NULL if there is none
+SCORE_ENTRY* GetGetawayTable(int level, int area)
+{
+	if (level < 0 || level > 3 || area < 0 || area > 3)
+		return NULL;
+
+	return (area < 2) ? ScoreTables.GetawayTable[level][area] : ExtraScoreTables.GetawayTable[level][area - 2];
+}
+
+// [A] same for Checkpoint
+SCORE_ENTRY* GetCheckpointTable(int level, int area)
+{
+	if (level < 0 || level > 3 || area < 0 || area > 3)
+		return NULL;
+
+	return (area < 2) ? ScoreTables.CheckpointTable[level][area] : ExtraScoreTables.CheckpointTable[level][area - 2];
 }
 
 // [D] [T]

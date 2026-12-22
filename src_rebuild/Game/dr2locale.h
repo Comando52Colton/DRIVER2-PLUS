@@ -226,6 +226,7 @@ enum MissionStrId
 	MTXT_RiverNorth,
 	MTXT_CabriniGreen,
 	MTXT_Chinatown,
+	MTXT_GooseIsland,
 
 	MTXT_NecropolisdeColon,
 	MTXT_Capitolio,

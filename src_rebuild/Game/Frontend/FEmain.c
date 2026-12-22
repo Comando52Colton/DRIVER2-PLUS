@@ -465,7 +465,7 @@ char* CutSceneNames[28] =
 	M_LTXT_ID(MTXT_Credits),
 };
 
-char *areaNames[4][9] = {
+char *areaNames[4][10] = {
 	{
 		M_LTXT_ID(MTXT_Downtown),
 		M_LTXT_ID(MTXT_Wrigleyville),
@@ -476,6 +476,7 @@ char *areaNames[4][9] = {
 		M_LTXT_ID(MTXT_RiverNorth),
 		M_LTXT_ID(MTXT_CabriniGreen),
 		M_LTXT_ID(MTXT_Chinatown),
+		M_LTXT_ID(MTXT_GooseIsland),
 	},
 	{
 		M_LTXT_ID(MTXT_NecropolisdeColon),
@@ -485,6 +486,7 @@ char *areaNames[4][9] = {
 		M_LTXT_ID(MTXT_Vedado),
 		M_LTXT_ID(MTXT_Plaza),
 		M_LTXT_ID(MTXT_PlazadelaRevolucion),
+		NULL,
 		NULL,
 		NULL,
 	},
@@ -498,6 +500,7 @@ char *areaNames[4][9] = {
 		M_LTXT_ID(MTXT_GhostTown),
 		NULL,
 		NULL,
+		NULL,
 	},
 	{
 		M_LTXT_ID(MTXT_Centro),
@@ -508,6 +511,7 @@ char *areaNames[4][9] = {
 		M_LTXT_ID(MTXT_Leblon),
 		M_LTXT_ID(MTXT_Flamengo),
 		M_LTXT_ID(MTXT_Botafogo),
+		NULL,
 		NULL,
 	},
 };
@@ -601,6 +605,43 @@ static const char* GetVegasAreas(void)
 			return vegasCheckpointAreas;
 		case GAME_CAPTURETHEFLAG:
 			return vegasCaptureFlagAreas;
+	}
+
+	return NULL;
+}
+
+// [A] Single player Quick Getaway and Checkpoint have 4 areas per city instead of 2.
+// Entries are indices into areaNames[city]; the first two are the original areas, the position
+// in the list is the gSubGameNumber the area button sets. Missions are:
+//   Getaway:    102 + city * 8 + sub  (104/105 Chicago, 112/113 Havana, 120/121 Las Vegas, 128/129 Rio)
+//   Checkpoint: 196 + city * 8 + sub  (198/199 Chicago, 206/207 Havana, 214/215 Las Vegas, 222/223 Rio)
+static const char singlePlayerAreas[2][4][4] = {
+	{	// Getaway
+		{ 0, 1, 8, 5 },	// Chicago: Downtown, Wrigleyville, Chinatown, Ukrainian Village
+		{ 0, 1, 6, 4 },	// Havana: Necropolis de Colon, Capitolio, Plaza de Revolucion, Vedado
+		{ 0, 1, 4, 2 },	// Las Vegas: Downtown, Upper Strip, North Vegas, Lakeside
+		{ 0, 1, 5, 4 },	// Rio: Centro, Copacabana, Leblon, Praca da Bandeira
+	},
+	{	// Checkpoint
+		{ 0, 4, 8, 9 },	// Chicago: Downtown, Meigs Field, Chinatown, Goose Island
+		{ 3, 2, 6, 4 },	// Havana: The Docks, Old Havana, Necropolis de Colon, Vedado
+		{ 4, 2, 0, 6 },	// Las Vegas: North Vegas, Lakeside, Downtown, Ghost Town
+		{ 3, 4, 0, 7 },	// Rio: Lagoa, Praca da Bandeira, Centro, Botafogo
+	},
+};
+
+// returns the 4 area indices for the current single player Getaway or Checkpoint, or NULL if it keeps 2 areas
+static const char* GetSinglePlayerAreas(void)
+{
+	if (NumPlayers != 1 || GameLevel < 0 || GameLevel > 3)
+		return NULL;
+
+	switch (GameType)
+	{
+		case GAME_GETAWAY:
+			return singlePlayerAreas[0][GameLevel];
+		case GAME_CHECKPOINT:
+			return singlePlayerAreas[1][GameLevel];
 	}
 
 	return NULL;
@@ -3419,7 +3460,14 @@ void DisplayScoreTable(void)
 
 	if (GameType != GAME_PURSUIT && GameType != GAME_SURVIVAL) 
 	{
-		sprintf(text, "%s", GAMEMODE_AREA_NAME(GameLevel, offset, GameNum));
+		// [A] Getaway and Checkpoint have 4 areas per city
+		const char* spAreas = GetSinglePlayerAreas();
+
+		if (spAreas)
+			sprintf(text, "%s", AREA_NAME(GameLevel, spAreas[GameNum]));
+		else
+			sprintf(text, "%s", GAMEMODE_AREA_NAME(GameLevel, offset, GameNum));
+
 		FEPrintStringSized(text, 420, 206, 3072, 2, otherCol.r, otherCol.g, otherCol.b);
 	}
 
@@ -3453,12 +3501,19 @@ void DisplayScoreTable(void)
 }
 
 
+// [A] number of areas per city on the high score screen: 4 for Getaway and Checkpoint, 2 for the other games
+static int GetScoreAreaCount(void)
+{
+	return GetSinglePlayerAreas() ? VEGAS_AREAS : 2;
+}
+
 // [D] [T]
 int ScoreScreen(int bSetup)
 {
 	if (bSetup)
 	{
 		GameLevel = 0;
+		GameNum = 0;
 
 		DisplayScoreTable();
 
@@ -3481,12 +3536,13 @@ int ScoreScreen(int bSetup)
 			}
 			else
 			{
-				GameNum ^= 1;
-
-				if (GameNum == 1)
+				// [A] previous area, or the last area of the previous city
+				if (--GameNum < 0)
 				{
 					if (--GameLevel < 0)
 						GameLevel = 3;
+
+					GameNum = GetScoreAreaCount() - 1;
 				}
 			}
 		}
@@ -3501,10 +3557,11 @@ int ScoreScreen(int bSetup)
 			}
 			else
 			{
-				GameNum ^= 1;
-
-				if (GameNum == 0)
+				// [A] next area, or the first area of the next city
+				if (++GameNum >= GetScoreAreaCount())
 				{
+					GameNum = 0;
+
 					if (++GameLevel > 3)
 						GameLevel = 0;
 				}
@@ -3971,9 +4028,14 @@ int GameNameScreen(int bSetup)
 		else
 			offset = (GameType - 4U) * 8;
 
-		const char* vegasAreas = GetVegasAreas();
+		// Las Vegas multiplayer or single player Getaway / Checkpoint have 4 areas
+		const char* extraAreas = GetVegasAreas();
+
+		if (extraAreas == NULL)
+			extraAreas = GetSinglePlayerAreas();
+
 		const char* chaseAreas = (GameType == GAME_PURSUIT) ? quickChaseAreas[GameLevel] : NULL;
-		int numAreas = vegasAreas ? VEGAS_AREAS : 2;
+		int numAreas = extraAreas ? VEGAS_AREAS : 2;
 
 		// buttons 0 and 1 come from SCRS.BIN, extra ones are cloned from button 1
 		// and stacked below using the same spacing
@@ -3996,7 +4058,7 @@ int GameNameScreen(int bSetup)
 			btn.u = (i + numAreas - 1) % numAreas + 1;
 			btn.d = (i + 1) % numAreas + 1;
 
-			int area = vegasAreas ? vegasAreas[i] : (chaseAreas ? chaseAreas[i] : GAMEMODE_AREA(GameLevel, offset, i));
+			int area = extraAreas ? extraAreas[i] : (chaseAreas ? chaseAreas[i] : GAMEMODE_AREA(GameLevel, offset, i));
 
 			strcpy(btn.Name, AREA_NAME(GameLevel, area));
 		}
