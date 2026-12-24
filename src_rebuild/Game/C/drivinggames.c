@@ -17,6 +17,15 @@
 #include "sound.h"
 #include "glaunch.h"
 
+#ifdef CUTSCENE_RECORDER
+#include "civ_ai.h"
+#include "cop_ai.h"
+#include "dr2roads.h"
+#include "pres.h"
+#include "state.h"
+#include "../utils/ini.h"
+#endif
+
 #include "ASM/rndrasm.h"
 
 struct TRAILBLAZER_DATA
@@ -45,6 +54,184 @@ static int gTrailblazerPrevConeDelay = 0;
 
 static int wrongside[2][MAX_SMASHED_CONES];
 static int current_smashed_cone = 0;
+
+#ifdef CUTSCENE_RECORDER
+
+// [A] Trail recorder for Trailblazer / Gate Race. Drive to lay out 100 cones.
+int gTrailRecNumber = 0;		// TRAIL.<number> being recorded, 0 = off
+
+static TRAILBLAZER_DATA gTrailRecData[100];
+static int gTrailRecCount = 0;
+static int gTrailRecBaseMission = 0;
+static int gTrailRecGates = 0;
+static int gTrailRecSpacing = 5000;
+static int gTrailRecFirstSpacing = 1000;	// start position to first cone
+static int gTrailRecLastRot = 0;
+static int gTrailRecTraffic = 0;
+static int gTrailRecHasStart = 0;
+static int gTrailRecSaved = 0;
+static VECTOR gTrailRecLast;
+
+void InitTrailRecorder(char* configFilename)
+{
+	ini_t* config = ini_load(configFilename);
+
+	if (!config)
+	{
+		printError("Unable to open '%s'!\n", configFilename);
+		return;
+	}
+
+	ini_sget(config, "settings", "mission", "%d", &gTrailRecNumber);
+	gTrailRecBaseMission = gTrailRecNumber;
+	ini_sget(config, "settings", "baseMission", "%d", &gTrailRecBaseMission);
+	ini_sget(config, "settings", "gates", "%d", &gTrailRecGates);
+	ini_sget(config, "settings", "spacing", "%d", &gTrailRecSpacing);
+	ini_sget(config, "settings", "firstSpacing", "%d", &gTrailRecFirstSpacing);
+	ini_sget(config, "settings", "traffic", "%d", &gTrailRecTraffic);
+	ini_free(config);
+
+	if (gTrailRecNumber <= 0)
+	{
+		printError("'%s' needs a mission number in [settings]!\n", configFilename);
+		return;
+	}
+
+	gCurrentMissionNumber = gTrailRecBaseMission;
+	GameType = GAME_TAKEADRIVE;
+	CameraCnt = 0;
+
+	SetState(STATE_GAMELAUNCH);
+}
+
+// called while the mission loads: no timer, cops or (optionally) traffic
+void TrailRec_SetupMission(void)
+{
+	if (!gTrailRecNumber)
+		return;
+
+	Mission.timer[0].flags = Mission.timer[1].flags = 0;
+	maxCopCars = 0;
+	CopsAllowed = 0;
+	gPlayerImmune = 1;
+
+	if (!gTrailRecTraffic)
+		maxCivCars = 0;
+
+	PlayerStartInfo[0]->type = 1;	// always start in the car
+}
+
+static void TrailRec_Save(void)
+{
+	char filename[64];
+	FILE* fp;
+
+	_mkdir("TRAILS_REC");
+	sprintf(filename, "TRAILS_REC/TRAIL.%d", gTrailRecNumber);
+
+	fp = fopen(filename, "wb");
+
+	if (!fp)
+	{
+		printError("Unable to write '%s'!\n", filename);
+		return;
+	}
+
+	gTrailRecSaved = fwrite(gTrailRecData, sizeof(gTrailRecData), 1, fp) == 1;
+	fclose(fp);
+
+	if (gTrailRecSaved)
+		printInfo("Trail saved to '%s'\n", filename);
+}
+
+static void TrailRec_Step(void)
+{
+	CAR_DATA* cp;
+	TRAILBLAZER_DATA* tbd;
+	VECTOR pos;
+	int dx, dz, dist, turn;
+
+	if (gTrailRecCount >= 100 || player[0].playerType != PLAYER_TYPE_CAR)
+		return;
+
+	cp = &car_data[player[0].playerCarId];
+
+	pos.vx = cp->hd.where.t[0];
+	pos.vy = cp->hd.where.t[1];
+	pos.vz = cp->hd.where.t[2];
+
+	if (!gTrailRecHasStart)
+	{
+		gTrailRecLast = pos;
+		gTrailRecLastRot = cp->hd.direction & 4095;
+		gTrailRecHasStart = 1;
+		return;
+	}
+
+	dx = pos.vx - gTrailRecLast.vx;
+	dz = pos.vz - gTrailRecLast.vz;
+
+	if (gTrailRecCount == 0)
+	{
+		dist = gTrailRecFirstSpacing;
+	}
+	else
+	{
+		dist = gTrailRecSpacing;
+
+		// the original trails bunch cones up through corners
+		turn = ABS((((cp->hd.direction - gTrailRecLastRot) + 2048) & 4095) - 2048);
+
+		if (turn >= 512)		// 45 degrees or more
+			dist = dist * 11 / 20;
+		else if (turn >= 228)	// 20 degrees or more
+			dist = dist * 4 / 5;
+	}
+
+	// 64 bit so respawns or huge spacing values can't overflow
+	if ((long long)dx * dx + (long long)dz * dz < (long long)dist * dist)
+		return;
+
+	tbd = &gTrailRecData[gTrailRecCount++];
+	tbd->x = pos.vx;
+	tbd->z = pos.vz;
+	tbd->y = -MapHeight(&pos);	// cone heights are stored "down positive"
+	tbd->rot = cp->hd.direction & 4095;
+
+	gTrailRecLast = pos;
+	gTrailRecLastRot = tbd->rot;
+
+	if (gTrailRecCount == 100)
+		TrailRec_Save();
+}
+
+void TrailRec_Draw(void)
+{
+	char text[64];
+
+	if (!gTrailRecNumber)
+		return;
+
+	SetTextColour(128, 128, 128);
+
+	if (gTrailRecSaved)
+		sprintf(text, "Saved TRAIL.%d", gTrailRecNumber);
+	else if (gTrailRecCount == 100)
+		sprintf(text, "Save failed!");
+	else
+		sprintf(text, "Cones: %d of 100", gTrailRecCount);
+
+	PrintString(text, 5, 205);
+}
+
+#endif // CUTSCENE_RECORDER
+
+void TrailRec_Reset(void)
+{
+#ifdef CUTSCENE_RECORDER
+	gTrailRecNumber = 0;
+#endif
+}
 
 // [D] [T]
 void InitDrivingGames(void)
@@ -93,6 +280,19 @@ void InitDrivingGames(void)
 
     current_smashed_cone = 0;
     gTrailblazerPrevConeDelay = 0;
+
+#ifdef CUTSCENE_RECORDER
+	if (gTrailRecNumber)
+	{
+		// also runs on restart, which starts the recording over
+		ClearMem((char*)gTrailRecData, sizeof(gTrailRecData));
+		gTrailblazerData = gTrailRecData;
+		gTrailblazerConeIndex = 0;
+		gTrailRecCount = 0;
+		gTrailRecHasStart = 0;
+		gTrailRecSaved = 0;
+	}
+#endif
 }
 
 
@@ -359,6 +559,14 @@ void HandleDrivingGames(void)
 	if (gTrailblazerPrevConeDelay > 0)
 		gTrailblazerPrevConeDelay--;
 
+#ifdef CUTSCENE_RECORDER
+	if (gTrailRecNumber)
+	{
+		TrailRec_Step();
+		return;
+	}
+#endif
+
 	if (gTrailblazerData)
 	{
 		if (GameType == GAME_GATERACE)
@@ -512,6 +720,31 @@ void DrawDrivingGames(void)
 	int cone;
 	int i;
 	VECTOR wpos;
+
+#ifdef CUTSCENE_RECORDER
+	if (gTrailRecNumber && gTrailblazerConeModel != NULL)
+	{
+		SetFrustrumMatrix();
+
+		for (i = 0; i < gTrailRecCount; i++)
+		{
+			if (gTrailRecGates)
+			{
+				GetConePos(i, &wpos, 0);
+				DrawCone(&wpos, i);
+				GetConePos(i, &wpos, 1);
+				DrawCone(&wpos, i);
+			}
+			else
+			{
+				GetConePos(i, &wpos, -1);
+				DrawCone(&wpos, i);
+			}
+		}
+
+		return;
+	}
+#endif
 
 	if (GameType != GAME_GATERACE && GameType != GAME_TRAILBLAZER ||
 		gTrailblazerConeModel == NULL || gTrailblazerData == NULL)

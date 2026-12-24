@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "drivinggames.h"
 #include "mission.h"
 
 #include "system.h"
@@ -653,6 +654,10 @@ void LoadMission(int missionnum)
 			PlayerStartInfo[0]->type = 1;
 		}
 	}
+
+#ifdef CUTSCENE_RECORDER
+	TrailRec_SetupMission();
+#endif
 
 	// load specific AI for mission
 	if (NewLevel) 

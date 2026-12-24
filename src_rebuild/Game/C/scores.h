@@ -3,6 +3,10 @@
 
 extern SCORE_TABLES ScoreTables;
 extern EXTRA_SCORE_TABLES ExtraScoreTables;	// [A]
+extern EXTRA_TRAIL_TABLES ExtraTrailTables;	// [A]
+
+extern SCORE_ENTRY* GetGateRaceTable(int level, int area);
+extern SCORE_ENTRY* GetTrailblazerTable(int level, int area);
 extern PLAYER_SCORE gPlayerScore;
 
 extern void InitialiseScoreTables(); // 0x00074EC0

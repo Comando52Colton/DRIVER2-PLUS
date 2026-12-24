@@ -24,6 +24,8 @@
 #include "cutrecorder.h"
 #include "cutscene.h"
 
+#define VEGAS_TRAIN_WAKE_MARGIN 1000
+
 struct FixedEvent // same as EVENT but different fields
 {
 	EVENT* next;
@@ -2634,6 +2636,29 @@ void StepEvents(void)
 				StepFromToEvent(ev);
 			else
 				StepPathEvent(ev);
+
+			// [A] Vegas train: civ cars skip scenery/event collision until damaged,
+			// so "wake up" any undamaged car that gets close to a moving carriage
+			if (GameLevel == 2 && ev->data == VegasTrainData)
+			{
+				int reach = modelpointers[ev->model]->bounding_sphere + VEGAS_TRAIN_WAKE_MARGIN;
+
+				for (i = 0; i < MAX_CARS; i++)
+				{
+					int dx, dz;
+					cp = &car_data[i];
+
+					if (cp->controlType == CONTROL_TYPE_NONE || cp->totalDamage != 0)
+						continue;
+
+					dx = cp->hd.where.t[0] - ev->position.vx;
+					dz = cp->hd.where.t[2] - ev->position.vz;
+
+					// box test first so the squares can't overflow
+					if (ABS(dx) < reach && ABS(dz) < reach && dx * dx + dz * dz < reach * reach)
+						cp->totalDamage = 1;
+				}
+			}
 
 			if (ev->flags & 0x800)
 			{

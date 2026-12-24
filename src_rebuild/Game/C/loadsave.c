@@ -51,9 +51,13 @@ struct CONFIG_SAVE_HEADER
 	// Old files are shorter, the magic tells them apart.
 	u_int extraScoresMagic;
 	EXTRA_SCORE_TABLES ExtraScoreTables;
+
+	u_int extraTrailMagic;
+	EXTRA_TRAIL_TABLES ExtraTrailTables;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
+#define EXTRA_TRAIL_MAGIC	0x4C525458
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -474,6 +478,9 @@ int SaveConfigData(char* buffer)
 	header->extraScoresMagic = EXTRA_SCORES_MAGIC;
 	header->ExtraScoreTables = ExtraScoreTables;
 
+	header->extraTrailMagic = EXTRA_TRAIL_MAGIC;
+	header->ExtraTrailTables = ExtraTrailTables;
+
 	return sizeof(CONFIG_SAVE_HEADER);
 }
 
@@ -508,6 +515,9 @@ int LoadConfigData(char* buffer)
 	// [A] files saved before the extra areas existed keep the empty tables
 	if (header->extraScoresMagic == EXTRA_SCORES_MAGIC)
 		ExtraScoreTables = header->ExtraScoreTables;
+
+	if (header->extraTrailMagic == EXTRA_TRAIL_MAGIC)
+		ExtraTrailTables = header->ExtraTrailTables;
 
 	return 1;
 }

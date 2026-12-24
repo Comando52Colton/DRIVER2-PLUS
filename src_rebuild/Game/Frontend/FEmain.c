@@ -465,7 +465,7 @@ char* CutSceneNames[28] =
 	M_LTXT_ID(MTXT_Credits),
 };
 
-char *areaNames[4][10] = {
+char *areaNames[4][11] = {
 	{
 		M_LTXT_ID(MTXT_Downtown),
 		M_LTXT_ID(MTXT_Wrigleyville),
@@ -477,6 +477,7 @@ char *areaNames[4][10] = {
 		M_LTXT_ID(MTXT_CabriniGreen),
 		M_LTXT_ID(MTXT_Chinatown),
 		M_LTXT_ID(MTXT_GooseIsland),
+		M_LTXT_ID(MTXT_NavyPier),
 	},
 	{
 		M_LTXT_ID(MTXT_NecropolisdeColon),
@@ -486,6 +487,7 @@ char *areaNames[4][10] = {
 		M_LTXT_ID(MTXT_Vedado),
 		M_LTXT_ID(MTXT_Plaza),
 		M_LTXT_ID(MTXT_PlazadelaRevolucion),
+		M_LTXT_ID(MTXT_EastHavana),
 		NULL,
 		NULL,
 		NULL,
@@ -498,7 +500,8 @@ char *areaNames[4][10] = {
 		M_LTXT_ID(MTXT_NorthVegas),
 		M_LTXT_ID(MTXT_Lakes),
 		M_LTXT_ID(MTXT_GhostTown),
-		NULL,
+		M_LTXT_ID(MTXT_Airport),
+		M_LTXT_ID(MTXT_LowerStrip),
 		NULL,
 		NULL,
 	},
@@ -511,6 +514,7 @@ char *areaNames[4][10] = {
 		M_LTXT_ID(MTXT_Leblon),
 		M_LTXT_ID(MTXT_Flamengo),
 		M_LTXT_ID(MTXT_Botafogo),
+		NULL,
 		NULL,
 		NULL,
 	},
@@ -615,7 +619,7 @@ static const char* GetVegasAreas(void)
 // in the list is the gSubGameNumber the area button sets. Missions are:
 //   Getaway:    102 + city * 8 + sub  (104/105 Chicago, 112/113 Havana, 120/121 Las Vegas, 128/129 Rio)
 //   Checkpoint: 196 + city * 8 + sub  (198/199 Chicago, 206/207 Havana, 214/215 Las Vegas, 222/223 Rio)
-static const char singlePlayerAreas[2][4][4] = {
+static const char singlePlayerAreas[4][4][4] = {
 	{	// Getaway
 		{ 0, 1, 8, 5 },	// Chicago: Downtown, Wrigleyville, Chinatown, Ukrainian Village
 		{ 0, 1, 6, 4 },	// Havana: Necropolis de Colon, Capitolio, Plaza de Revolucion, Vedado
@@ -627,6 +631,18 @@ static const char singlePlayerAreas[2][4][4] = {
 		{ 3, 2, 6, 4 },	// Havana: The Docks, Old Havana, Necropolis de Colon, Vedado
 		{ 4, 2, 0, 6 },	// Las Vegas: North Vegas, Lakeside, Downtown, Ghost Town
 		{ 3, 4, 0, 7 },	// Rio: Lagoa, Praca da Bandeira, Centro, Botafogo
+	},
+	{	// Gate Race
+		{ 2, 3, 4, 7 },	// Chicago: Greektown, Grant Park, Meigs Field, Cabrini Green
+		{ 0, 2, 7, 4 },	// Havana: Necropolis de Colon, Old Havana, East Havana, Vedado
+		{ 2, 3, 4, 7 },	// Las Vegas: Lakeside, Mid Strip, North Vegas, Airport
+		{ 1, 0, 7, 2 },	// Rio: Copacabana, Centro, Botafogo, Santa Tereza
+	},
+	{	// Trailblazer
+		{ 3, 0, 10, 1 },// Chicago: Grant Park, Downtown, Navy Pier, Wrigleyville
+		{ 2, 4, 3, 7 },	// Havana: Old Havana, Vedado, The Docks, East Havana
+		{ 0, 1, 6, 8 },	// Las Vegas: Downtown, Upper Strip, Ghost Town, Lower Strip
+		{ 5, 6, 1, 4 },	// Rio: Leblon, Flamengo, Copacabana, Praca da Bandeira
 	},
 };
 
@@ -642,6 +658,10 @@ static const char* GetSinglePlayerAreas(void)
 			return singlePlayerAreas[0][GameLevel];
 		case GAME_CHECKPOINT:
 			return singlePlayerAreas[1][GameLevel];
+		case GAME_GATERACE:
+			return singlePlayerAreas[2][GameLevel];
+		case GAME_TRAILBLAZER:
+			return singlePlayerAreas[3][GameLevel];
 	}
 
 	return NULL;

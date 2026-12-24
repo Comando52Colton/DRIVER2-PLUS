@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "drivinggames.h"
 #include "glaunch.h"
 
 #include "system.h"
@@ -209,6 +210,7 @@ ACTIVE_CHEATS gCheatsBackup;
 void RestoreGameVars()
 {
 	_CutRec_Reset();
+	TrailRec_Reset();
 	
 	gLoadedReplay = 0;
 	gVibration = gOldVibrationMode;

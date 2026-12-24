@@ -892,6 +892,14 @@ struct EXTRA_SCORE_TABLES
 	SCORE_ENTRY CheckpointTable[4][2][5];
 };
 
+// [A] areas 2-3 of single player Gate Race and Trailblazer.
+// A separate struct so config.dat files with only EXTRA_SCORE_TABLES still load.
+struct EXTRA_TRAIL_TABLES
+{
+	SCORE_ENTRY GateRaceTable[4][2][5];
+	SCORE_ENTRY TrailblazerTable[4][2][5];
+};
+
 struct PLAYER_SCORE
 {
 	int time;

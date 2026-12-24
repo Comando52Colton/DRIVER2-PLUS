@@ -588,7 +588,7 @@ void DrawDrivingGameOverlays(void)
 
 			if (NumPlayers == 1)
 			{
-				table = &ScoreTables.GateRaceTable[GameLevel][gSubGameNumber][0];
+				table = GetGateRaceTable(GameLevel, gSubGameNumber);
 				x = PrintStringRightAligned(G_LTXT(GTXT_Gate), gOverlayXOppPos + 50, 16);
 
 				sprintf(string, "%d / %d", gPlayerScore.items, 100);
@@ -614,7 +614,7 @@ void DrawDrivingGameOverlays(void)
 			break;
 		case GAME_TRAILBLAZER:
 			
-			table = &ScoreTables.TrailblazerTable[GameLevel][gSubGameNumber][0];
+			table = GetTrailblazerTable(GameLevel, gSubGameNumber);
 			x = PrintStringRightAligned(G_LTXT(GTXT_Cone), gOverlayXOppPos + 55, 16);
 		
 			sprintf(string, "%d / %d", gPlayerScore.items, 100);

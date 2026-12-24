@@ -227,6 +227,7 @@ enum MissionStrId
 	MTXT_CabriniGreen,
 	MTXT_Chinatown,
 	MTXT_GooseIsland,
+	MTXT_NavyPier,
 
 	MTXT_NecropolisdeColon,
 	MTXT_Capitolio,
@@ -235,6 +236,7 @@ enum MissionStrId
 	MTXT_Vedado,
 	MTXT_Plaza,
 	MTXT_PlazadelaRevolucion,
+	MTXT_EastHavana,
 
 	MTXT_UpperStrip,
 	MTXT_Lakeside,
@@ -242,6 +244,8 @@ enum MissionStrId
 	MTXT_NorthVegas,
 	MTXT_Lakes,
 	MTXT_GhostTown,
+	MTXT_Airport,
+	MTXT_LowerStrip,
 
 	MTXT_Centro,
 	MTXT_Copacabana,

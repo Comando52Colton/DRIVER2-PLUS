@@ -1266,15 +1266,6 @@ void StepSim(void)
 	if (gCurrentMissionNumber == 16 && CameraCnt == 1) // [A] Fix player height on the ferry now they are no longer part of the cutscene
 		car_data[0].hd.where.t[1] = 60;
 
-	if (gCurrentMissionNumber == 22) // [A] Fix empty cars from going through the train on Beat the Train
-	{
-		if (CameraCnt == 225)
-			car_data[MainPlayer.playerCarId].totalDamage = 1;
-
-		if (TargetActive(&MissionTargets[0], 0))
-			car_data[MissionTargets[0].s.car.slot].totalDamage = 1;
-	}
-
 	if (gCurrentMissionNumber == 38 && TargetComplete(&MissionTargets[0], 0)) // [A] Damage the Gun mans car to full once taken down so player can't use it on Jones to the Hosptial
 		car_data[1].totalDamage = 65535;
 }
@@ -1611,6 +1602,9 @@ void State_GameLoop(void* param)
 #endif
 
 	_CutRec_Draw();
+#ifdef CUTSCENE_RECORDER
+	TrailRec_Draw();
+#endif
 	DrawGame();
 	
 	if (game_over)
@@ -1733,6 +1727,7 @@ void PrintCommandLineArguments()
 #ifdef CUTSCENE_RECORDER
 		"  -recordcutscene <filename> : starts cutscene recording session. Specify INI filename with it\n"
 		"  -chaseautotest <filename> : starts chase autotesting. Specify INI filename with it\n"
+		"  -recordtrail <filename> : records a Trailblazer/Gate Race trail. Specify INI filename with it\n"
 #endif
 		"  -nointro : disable intro screens\n"
 		"  -nofmv : disable all FMVs\n";
@@ -2092,6 +2087,22 @@ int redriver2_main(int argc, char** argv)
 			AttractMode = 0;
 
 			InitCutsceneRecorder(argv[i+1]);
+			i++;
+		}
+		else if (!strcmp(argv[i], "-recordtrail"))
+		{
+			if (argc - i < 2)
+			{
+				printError("-recordtrail missing argument!");
+				return -1;
+			}
+
+			SetFEDrawMode();
+
+			gInFrontend = 0;
+			AttractMode = 0;
+
+			InitTrailRecorder(argv[i+1]);
 			i++;
 		}
 #endif

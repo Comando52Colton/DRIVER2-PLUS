@@ -6,6 +6,7 @@
 
 SCORE_TABLES ScoreTables;
 EXTRA_SCORE_TABLES ExtraScoreTables;	// [A]
+EXTRA_TRAIL_TABLES ExtraTrailTables;	// [A]
 PLAYER_SCORE gPlayerScore;
 
 // [D] [T]
@@ -34,6 +35,8 @@ void InitialiseScoreTables(void)
 		{
 			ResetTable(ExtraScoreTables.GetawayTable[i][j]);
 			ResetTable(ExtraScoreTables.CheckpointTable[i][j]);
+			ResetTable(ExtraTrailTables.GateRaceTable[i][j]);
+			ResetTable(ExtraTrailTables.TrailblazerTable[i][j]);
 		}
 	}
 
@@ -163,7 +166,8 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 
 	// [A] Getaway and Checkpoint have 4 areas per city, all other games only have 2.
 	// Anything else (e.g. extra multiplayer areas) has no table.
-	if (gSubGameNumber < 0 || (gSubGameNumber > 1 && (gSubGameNumber > 3 || (GameType != GAME_GETAWAY && GameType != GAME_CHECKPOINT))))
+	if (gSubGameNumber < 0 || (gSubGameNumber > 1 && (gSubGameNumber > 3 || (GameType != GAME_GETAWAY && GameType != GAME_CHECKPOINT &&
+		GameType != GAME_GATERACE && GameType != GAME_TRAILBLAZER))))
 		return -1;
 
 	switch (GameType)
@@ -173,7 +177,7 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 		position = CheckGetawayPlacing(table);
 		break;
 	case GAME_GATERACE:
-		table = ScoreTables.GateRaceTable[GameLevel][gSubGameNumber];
+		table = GetGateRaceTable(GameLevel, gSubGameNumber);
 		position = CheckTrailblazerPlacing(table);
 		break;
 	case GAME_CHECKPOINT:
@@ -181,7 +185,7 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 		position = CheckCheckpointPlacing(table);
 		break;
 	case GAME_TRAILBLAZER:
-		table = ScoreTables.TrailblazerTable[GameLevel][gSubGameNumber];
+		table = GetTrailblazerTable(GameLevel, gSubGameNumber);
 		position = CheckTrailblazerPlacing(table);
 		break;
 	case GAME_SURVIVAL:
@@ -214,6 +218,24 @@ SCORE_ENTRY* GetCheckpointTable(int level, int area)
 		return NULL;
 
 	return (area < 2) ? ScoreTables.CheckpointTable[level][area] : ExtraScoreTables.CheckpointTable[level][area - 2];
+}
+
+// [A] same for Gate Race
+SCORE_ENTRY* GetGateRaceTable(int level, int area)
+{
+	if (level < 0 || level > 3 || area < 0 || area > 3)
+		return NULL;
+
+	return (area < 2) ? ScoreTables.GateRaceTable[level][area] : ExtraTrailTables.GateRaceTable[level][area - 2];
+}
+
+// [A] same for Trailblazer
+SCORE_ENTRY* GetTrailblazerTable(int level, int area)
+{
+	if (level < 0 || level > 3 || area < 0 || area > 3)
+		return NULL;
+
+	return (area < 2) ? ScoreTables.TrailblazerTable[level][area] : ExtraTrailTables.TrailblazerTable[level][area - 2];
 }
 
 // [D] [T]
