@@ -18,6 +18,7 @@
 #include "pedest.h"
 
 #include "ASM/rndrasm.h"
+#include "cutscene.h"
 
 MODEL* gBombModel;
 
@@ -313,26 +314,29 @@ void ExplosionCollisionCheck(CAR_DATA *cp, EXOBJECT *pE)
 			if (cd[0].length[1] < temp)
 				cd[0].length[1] = temp;
 
-			if (cd[0].length[1] < 3000)
+			if (gInGameCutsceneActive != 0)
 			{
-				if (isCar)
+				if (cd[0].length[1] < 3000)
 				{
-					if (CAR_INDEX(cp) == MainPlayer.playerCarId)
+					if (isCar)
 					{
-						cp->totalDamage = MaxPlayerDamage[0];
+						if (CAR_INDEX(cp) == MainPlayer.playerCarId)
+						{
+							cp->totalDamage = MaxPlayerDamage[0];
+							MainPlayer.dying = 1;
+							lockAllTheDoors = 1;
+						}
+					}
+					else
+					{
+						bKillTanner = 1;
 						MainPlayer.dying = 1;
-						lockAllTheDoors = 1;
 					}
 				}
 				else
 				{
-					bKillTanner = 1;
-					MainPlayer.dying = 1;
+					cd[0].length[1] = 10;
 				}
-			}
-			else
-			{
-				cd[0].length[1] = 10;
 			}
 		}
 		else
