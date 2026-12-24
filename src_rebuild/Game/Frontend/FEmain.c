@@ -732,6 +732,96 @@ static void SetupCopsRobbersButtons(PSXSCREEN* pScr)
 	pScr->numButtons = 4;
 }
 
+// [A] adds a Carnage button below Survival on the retail screens, and removes it for two players
+static void SetupCarnageButton(PSXSCREEN* pScr)
+{
+	int i, survival = -1, carnage = -1;
+
+	for (i = 0; i < pScr->numButtons; i++)
+	{
+		if (pScr->buttons[i].var == FE_MAKEVAR(2, GAME_SURVIVAL))
+			survival = i;
+		else if (pScr->buttons[i].var == FE_MAKEVAR(2, GAME_CARNAGE))
+			carnage = i;
+	}
+
+	const bool wanted = NumPlayers != 2;
+
+	if (survival < 1 || wanted == (carnage != -1) || (wanted && pScr->numButtons >= 8))
+		return;
+
+	const int spacing = pScr->buttons[survival].y - pScr->buttons[survival - 1].y;
+	const int spacingS = pScr->buttons[survival].s_y - pScr->buttons[survival - 1].s_y;
+	const int newId = survival + 2;		// button ids are 1-based
+
+	if (wanted)
+	{
+		for (i = 0; i < pScr->numButtons; i++)
+		{
+			PSXBUTTON& b = pScr->buttons[i];
+
+			if (b.u >= newId) b.u++;
+			if (b.d >= newId) b.d++;
+			if (b.l >= newId) b.l++;
+			if (b.r >= newId) b.r++;
+		}
+
+		for (i = pScr->numButtons; i > survival + 1; i--)
+		{
+			pScr->buttons[i] = pScr->buttons[i - 1];
+			pScr->buttons[i].y += spacing;
+			pScr->buttons[i].s_y += spacingS;
+		}
+
+		PSXBUTTON& btn = pScr->buttons[survival + 1];
+		PSXBUTTON& above = pScr->buttons[survival];
+
+		btn = above;
+		btn.y += spacing;
+		btn.s_y += spacingS;
+		btn.var = FE_MAKEVAR(2, GAME_CARNAGE);
+		strcpy(btn.Name, G_LTXT(GTXT_Carnage));
+
+		const int below = above.d;
+
+		btn.u = survival + 1;
+		above.d = newId;
+
+		if (below >= 1 && below != survival + 1)
+		{
+			PSXBUTTON& next = pScr->buttons[below - 1];
+
+			if (next.u == survival + 1)
+				next.u = newId;
+		}
+
+		pScr->numButtons++;
+		return;
+	}
+
+	const int goneId = carnage + 1;
+	const PSXBUTTON gone = pScr->buttons[carnage];
+
+	for (i = carnage; i < pScr->numButtons - 1; i++)
+	{
+		pScr->buttons[i] = pScr->buttons[i + 1];
+		pScr->buttons[i].y -= spacing;
+		pScr->buttons[i].s_y -= spacingS;
+	}
+
+	pScr->numButtons--;
+
+	for (i = 0; i < pScr->numButtons; i++)
+	{
+		PSXBUTTON& b = pScr->buttons[i];
+
+		if (b.u == goneId) b.u = gone.u; else if (b.u > goneId) b.u--;
+		if (b.d == goneId) b.d = gone.d > goneId ? gone.d - 1 : gone.d; else if (b.d > goneId) b.d--;
+		if (b.l == goneId) b.l = survival + 1; else if (b.l > goneId) b.l--;
+		if (b.r == goneId) b.r = survival + 1; else if (b.r > goneId) b.r--;
+	}
+}
+
 // [A] Quick Chase has an area screen after picking the city: { original area, new area } per city.
 // Entries are indices into areaNames[city]. The position is the gSubGameNumber that the area button sets,
 // so the missions are 70 + city * 8 + sub (70/71, 78/79, 86/87, 94/95).
@@ -1142,6 +1232,7 @@ void SetupScreenSprts(PSXSCREEN *pScr)
 #endif
 
 	SetupCopsRobbersButtons(pScr);
+	SetupCarnageButton(pScr);
 
 	if (pScr->userFunctionNum == 0 || pScr->userFunctionNum == 128)
 	{
@@ -3545,7 +3636,7 @@ void DisplayScoreTable(void)
 	else
 		offset = (GameType - 4U) * 8;
 
-	if (GameType != GAME_PURSUIT && GameType != GAME_SURVIVAL) 
+	if (GameType != GAME_PURSUIT && GameType != GAME_SURVIVAL && GameType != GAME_CARNAGE) 
 	{
 		// [A] Getaway and Checkpoint have 4 areas per city
 		const char* spAreas = GetSinglePlayerAreas();
@@ -3576,7 +3667,12 @@ void DisplayScoreTable(void)
 
 		time = pSE[i].time;
 
-		if (time != -1) 
+		if (GameType == GAME_CARNAGE && time != -1)
+		{
+			sprintf(text, "$%d", time);
+			FEPrintString(text, 280, offset, 2, scoreCol.r, scoreCol.g, scoreCol.b);
+		}
+		else if (time != -1) 
 		{
 			sprintf(text, "%d:%02d.%02d", time / 180000, time / 3000 - (time / 180000) * 60, (time % 3000) / 30);
 			
@@ -3614,7 +3710,7 @@ int ScoreScreen(int bSetup)
 	{
 		if (currSelIndex == 0)
 		{
-			if (GameType == GAME_SURVIVAL || GameType == GAME_PURSUIT)
+			if (GameType == GAME_SURVIVAL || GameType == GAME_PURSUIT || GameType == GAME_CARNAGE)
 			{
 				if (--GameLevel < 0)
 					GameLevel = 3;
@@ -3635,7 +3731,7 @@ int ScoreScreen(int bSetup)
 		}
 		else
 		{
-			if (GameType == GAME_SURVIVAL || GameType == GAME_PURSUIT)
+			if (GameType == GAME_SURVIVAL || GameType == GAME_PURSUIT || GameType == GAME_CARNAGE)
 			{
 				if (++GameLevel > 3)
 					GameLevel = 0;

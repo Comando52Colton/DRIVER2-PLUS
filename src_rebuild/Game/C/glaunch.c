@@ -313,6 +313,13 @@ void State_GameStart(void* param)
 			SetState(STATE_GAMELAUNCH);
 
 			break;
+		case GAME_CARNAGE:
+			// [A] missions 450 (Chicago), 458 (Havana), 466 (Las Vegas), 474 (Rio)
+			gSubGameNumber = 0;
+			gCurrentMissionNumber = 450 + GameLevel * 8 + gWantNight * 4;
+			SetState(STATE_GAMELAUNCH);
+
+			break;
 		case GAME_SURVIVAL:
 			gCopDifficultyLevel = 2;
 

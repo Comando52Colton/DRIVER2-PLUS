@@ -5,6 +5,8 @@ extern SCORE_TABLES ScoreTables;
 extern EXTRA_SCORE_TABLES ExtraScoreTables;	// [A]
 extern EXTRA_TRAIL_TABLES ExtraTrailTables;	// [A]
 
+extern CARNAGE_TABLES CarnageTables;	// [A]
+
 extern SCORE_ENTRY* GetGateRaceTable(int level, int area);
 extern SCORE_ENTRY* GetTrailblazerTable(int level, int area);
 extern PLAYER_SCORE gPlayerScore;

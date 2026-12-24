@@ -5,6 +5,13 @@ extern MODEL* gTrailblazerConeModel;
 
 extern void TrailRec_Reset(void);
 
+// [A] Carnage game
+extern int gCarnageScore;
+
+extern void Carnage_SetupMission(void);
+extern void Carnage_CarDamage(CAR_DATA* cp, int amount);
+extern void Carnage_SmashObject(int modelIdx);
+
 #ifdef CUTSCENE_RECORDER
 extern int gTrailRecNumber;
 

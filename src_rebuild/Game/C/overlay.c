@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "drivinggames.h"
 #include "overlay.h"
 #include "system.h"
 #include "mission.h"
@@ -626,6 +627,25 @@ void DrawDrivingGameOverlays(void)
 			sprintf(string, table->items != -1 ? "%s: %d" : "%s: -", G_LTXT(GTXT_Cones), table->items);
 			PrintString(string, gOverlayXPos, 52);
 
+			break;
+		case GAME_CARNAGE:
+			// [A] record on the left, current damage on the right
+			table = &CarnageTables.CarnageTable[GameLevel][0];
+
+			x = PrintString(G_LTXT(GTXT_Best), gOverlayXPos, 36);
+
+			if (table->time != -1)
+				sprintf(string, "$%d", table->time);
+			else
+				sprintf(string, "$-");
+
+			PrintString(string, x + 3, 36);
+
+			// same place as the cone counter in Trailblazer
+			x = PrintStringRightAligned(G_LTXT(GTXT_CarnageDamage), gOverlayXOppPos + 55, 16);
+
+			sprintf(string, "$%d", gCarnageScore);
+			PrintString(string, x + 3, 16);
 			break;
 		case GAME_SURVIVAL:
 			table = &ScoreTables.SurvivalTable[GameLevel][gSubGameNumber][0];

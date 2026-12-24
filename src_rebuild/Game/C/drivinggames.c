@@ -16,6 +16,9 @@
 #include "map.h"
 #include "sound.h"
 #include "glaunch.h"
+#include "civ_ai.h"
+#include "cop_ai.h"
+#include "debris.h"
 
 #ifdef CUTSCENE_RECORDER
 #include "civ_ai.h"
@@ -233,6 +236,72 @@ void TrailRec_Reset(void)
 #endif
 }
 
+// [A] Carnage, after the Driver 1 game of the same name
+#define CARNAGE_MAX_SCORE	999999
+
+int gCarnageScore = 0;
+
+struct CARNAGE_VALUE
+{
+	const char* name;	// part of the smashable model name
+	int value;
+};
+
+// values are Driver 1's, except NEWS and DRINKS which it doesn't have
+static const CARNAGE_VALUE gCarnageValues[] = {
+	{ "CONE", 100 }, { "BOX", 50 }, { "BIN", 200 }, { "BARRIER", 250 }, { "FENCE", 250 },
+	{ "PHONE", 300 }, { "SIGN", 200 }, { "TABLE", 250 }, { "CHAIR", 150 }, { "PARKING", 500 },
+	{ "BARREL", 300 }, { "BENCH", 700 }, { "UMBRELLA", 175 }, { "NEWS", 400 }, { "DRINKS", 1000 },
+};
+
+static void Carnage_AddScore(int value)
+{
+	// nothing counts once the game is over
+	if (GameType != GAME_CARNAGE || Mission.gameover_delay != -1)
+		return;
+
+	gCarnageScore = MIN(gCarnageScore + value, CARNAGE_MAX_SCORE);
+}
+
+// called while the mission loads, so any mission file plays by Carnage rules
+void Carnage_SetupMission(void)
+{
+	if (GameType != GAME_CARNAGE)
+		return;
+
+	Mission.timer[0].flags = TIMER_FLAG_ACTIVE | TIMER_FLAG_COMPLETE_ON_OUT;
+}
+
+// damage done to a car. Same scoring as Driver 1: $100 for every 120 points
+void Carnage_CarDamage(CAR_DATA* cp, int amount)
+{
+	if (cp->controlType != CONTROL_TYPE_CIV_AI || (cp->controlFlags & CONTROL_FLAG_COP))
+		return;
+
+	Carnage_AddScore(100 * (amount / 120));
+}
+
+void Carnage_SmashObject(int modelIdx)
+{
+	SMASHABLE_OBJECT* sip;
+	int i;
+
+	for (sip = smashable; sip->name != NULL; sip++)
+	{
+		if (sip->modelIdx != modelIdx)
+			continue;
+
+		for (i = 0; i < numberOf(gCarnageValues); i++)
+		{
+			if (strstr(sip->name, gCarnageValues[i].name))
+			{
+				Carnage_AddScore(gCarnageValues[i].value);
+				return;
+			}
+		}
+	}
+}
+
 // [D] [T]
 void InitDrivingGames(void)
 {
@@ -280,6 +349,7 @@ void InitDrivingGames(void)
 
     current_smashed_cone = 0;
     gTrailblazerPrevConeDelay = 0;
+	gCarnageScore = 0;
 
 #ifdef CUTSCENE_RECORDER
 	if (gTrailRecNumber)
@@ -711,6 +781,9 @@ void HandleDrivingGames(void)
 		Mission.timer[1].count = 0;
 
 	gPlayerScore.time = Mission.timer[0].count;
+
+	if (GameType == GAME_CARNAGE)
+		gPlayerScore.time = gCarnageScore;	// [A] the high score is the damage
 	gPlayerScore.P2time = Mission.timer[1].count;
 }
 

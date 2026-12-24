@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "drivinggames.h"
 #include "debris.h"
 #include "motion_c.h"
 #include "texture.h"
@@ -1750,6 +1751,7 @@ int damage_object(CELL_OBJECT *cop, VECTOR *velocity)
 
 	dam = &damaged_object[NextDamagedPmeter];
 	SmashablesHit++;
+	Carnage_SmashObject(cop->type);	// [A]
 	
 	if (NextDamagedPmeter < MAX_SMASHED_OBJECTS-1)
 		NextDamagedPmeter++;

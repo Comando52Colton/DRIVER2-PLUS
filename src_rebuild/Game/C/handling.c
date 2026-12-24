@@ -572,6 +572,17 @@ void GlobalTimeStep(void)
 					m1 = cp->ap.carCos->mass;
 					m2 = c1->ap.carCos->mass;
 
+					// [A] Carnage: the player has infinite mass, like Driver 1's freight train.
+					// Set here and not in car_cosmetics, which traffic of the same model shares
+					if (GameType == GAME_CARNAGE)
+					{
+						if (cp->controlType == CONTROL_TYPE_PLAYER)
+							m1 = 0x7fff;
+
+						if (c1->controlType == CONTROL_TYPE_PLAYER)
+							m2 = 0x7fff;
+					}
+
 					if (m2 < m1)
 					{
 						do1 = (m2 * 4096) / m1;

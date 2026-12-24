@@ -7,6 +7,7 @@
 SCORE_TABLES ScoreTables;
 EXTRA_SCORE_TABLES ExtraScoreTables;	// [A]
 EXTRA_TRAIL_TABLES ExtraTrailTables;	// [A]
+CARNAGE_TABLES CarnageTables;	// [A]
 PLAYER_SCORE gPlayerScore;
 
 // [D] [T]
@@ -29,6 +30,7 @@ void InitialiseScoreTables(void)
 			ResetTable(ScoreTables.GateRaceTable[i][j]);
 
 		ResetTable(ScoreTables.SurvivalTable[i][0]);
+		ResetTable(CarnageTables.CarnageTable[i]);
 
 		// [A] areas 2-3 of Getaway and Checkpoint
 		for (j = 0; j < 2; j++)
@@ -158,6 +160,23 @@ int CheckSurvivalPlacing(SCORE_ENTRY *table)
 	return i;
 }
 
+// [A] the most damage first
+static int CheckCarnagePlacing(SCORE_ENTRY *table)
+{
+	int i;
+
+	if (gPlayerScore.time <= 0)
+		return -1;
+
+	for (i = 0; i < 5; i++)
+	{
+		if (table[i].time == -1 || gPlayerScore.time > table[i].time)
+			return i;
+	}
+
+	return -1;
+}
+
 // [D] [T]
 int OnScoreTable(SCORE_ENTRY **tablept)
 {
@@ -187,6 +206,10 @@ int OnScoreTable(SCORE_ENTRY **tablept)
 	case GAME_TRAILBLAZER:
 		table = GetTrailblazerTable(GameLevel, gSubGameNumber);
 		position = CheckTrailblazerPlacing(table);
+		break;
+	case GAME_CARNAGE:
+		table = CarnageTables.CarnageTable[GameLevel];
+		position = CheckCarnagePlacing(table);
 		break;
 	case GAME_SURVIVAL:
 		table = ScoreTables.SurvivalTable[GameLevel][gSubGameNumber];

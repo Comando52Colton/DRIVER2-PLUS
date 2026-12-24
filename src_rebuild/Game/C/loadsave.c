@@ -54,10 +54,14 @@ struct CONFIG_SAVE_HEADER
 
 	u_int extraTrailMagic;
 	EXTRA_TRAIL_TABLES ExtraTrailTables;
+
+	u_int carnageMagic;
+	CARNAGE_TABLES CarnageTables;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
 #define EXTRA_TRAIL_MAGIC	0x4C525458
+#define CARNAGE_MAGIC		0x474E5243
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -481,6 +485,9 @@ int SaveConfigData(char* buffer)
 	header->extraTrailMagic = EXTRA_TRAIL_MAGIC;
 	header->ExtraTrailTables = ExtraTrailTables;
 
+	header->carnageMagic = CARNAGE_MAGIC;
+	header->CarnageTables = CarnageTables;
+
 	return sizeof(CONFIG_SAVE_HEADER);
 }
 
@@ -518,6 +525,9 @@ int LoadConfigData(char* buffer)
 
 	if (header->extraTrailMagic == EXTRA_TRAIL_MAGIC)
 		ExtraTrailTables = header->ExtraTrailTables;
+
+	if (header->carnageMagic == CARNAGE_MAGIC)
+		CarnageTables = header->CarnageTables;
 
 	return 1;
 }

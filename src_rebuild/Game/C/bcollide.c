@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "drivinggames.h"
 #include "bcollide.h"
 #include "pad.h"
 #include "debris.h"
@@ -331,10 +332,14 @@ void ApplyDamage(CAR_DATA *cp, char region, int value, char fakeDamage)
 	}
 
 	pRegion = &cp->ap.damage[region];
+	int oldDamage = *pRegion;
 	*pRegion += value;
 
 	if (*pRegion > 4095)
 		*pRegion = 4095;
+
+	if (!fakeDamage)
+		Carnage_CarDamage(cp, *pRegion - oldDamage);	// [A]
 
 	// adjust symmetric regions
 	if (region == 1)
@@ -455,6 +460,10 @@ int DamageCar3D(CAR_DATA *cp, LONGVECTOR4* delta, int strikeVel, CAR_DATA *pOthe
 	{
 		value = ((strikeVel / 400 + 1024) * 7) >> 3;
 	}
+
+	// [A] Carnage: other cars can't damage the player. Walls and scenery still do
+	if (GameType == GAME_CARNAGE && cp->controlType == CONTROL_TYPE_PLAYER)
+		value = 0;
 
 	// if cop cars colliding with themselves, only apply fake damage
 	fakeDamage = (cp->controlType == CONTROL_TYPE_PURSUER_AI && pOtherCar->controlType == CONTROL_TYPE_PURSUER_AI);

@@ -258,6 +258,10 @@ enum MissionStrId
 	MTXT_Urca,
 };
 
+// [A] extra game strings, added at the end of *_GAME.LTXT (lines 108 and 109)
+#define GTXT_CarnageDamage		107		// "Damage:"
+#define GTXT_Carnage			108		// "Carnage"
+
 #define MISSION_NAMES_START			MTXT_MRedRiver
 #define MISSION_NAMES_COUNT			(MTXT_EscapeRio - MISSION_NAMES_START + 1)
 

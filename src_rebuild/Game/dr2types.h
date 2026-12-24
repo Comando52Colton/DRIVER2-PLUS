@@ -900,6 +900,13 @@ struct EXTRA_TRAIL_TABLES
 	SCORE_ENTRY TrailblazerTable[4][2][5];
 };
 
+// [A] Carnage: one table per city. The damage in dollars is kept in SCORE_ENTRY::time,
+// because items is only 16 bit
+struct CARNAGE_TABLES
+{
+	SCORE_ENTRY CarnageTable[4][5];
+};
+
 struct PLAYER_SCORE
 {
 	int time;
@@ -1344,7 +1351,7 @@ enum GAMETYPE
 	GAME_CHECKPOINT = 6,
 	GAME_TRAILBLAZER = 7,
 	GAME_SURVIVAL = 8,
-	GAME_INVALIDGAME1 = 9,
+	GAME_CARNAGE = 9,
 	GAME_REPLAYMISSION = 10,
 	GAME_COPSANDROBBERS = 11,
 	GAME_CAPTURETHEFLAG = 12,

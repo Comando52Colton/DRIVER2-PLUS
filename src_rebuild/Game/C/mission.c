@@ -655,6 +655,8 @@ void LoadMission(int missionnum)
 		}
 	}
 
+	Carnage_SetupMission();
+
 #ifdef CUTSCENE_RECORDER
 	TrailRec_SetupMission();
 #endif

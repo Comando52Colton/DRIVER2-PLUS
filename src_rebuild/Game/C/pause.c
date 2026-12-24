@@ -914,6 +914,7 @@ void InitaliseMenu(PAUSEMODE mode)
 				case GAME_GATERACE:
 				case GAME_TRAILBLAZER:
 				case GAME_SURVIVAL:
+				case GAME_CARNAGE:
 					if (NumPlayers == 1)
 					{
 						pNewMenu = &DrivingGameFinishedHeader;
@@ -953,6 +954,7 @@ void InitaliseMenu(PAUSEMODE mode)
 				case GAME_CHECKPOINT:
 				case GAME_TRAILBLAZER:
 				case GAME_SURVIVAL:
+				case GAME_CARNAGE:
 				case GAME_COPSANDROBBERS:
 				case GAME_CAPTURETHEFLAG:
 					if (NumPlayers == 1) 
@@ -1594,6 +1596,7 @@ void CreateScoreNames(SCORE_ENTRY* table, PLAYER_SCORE* score, int position)
 		case GAME_GETAWAY:
 		case GAME_CHECKPOINT:
 		case GAME_SURVIVAL:
+		case GAME_CARNAGE:
 			text = NULL;
 			break;
 		case GAME_GATERACE:
@@ -1612,7 +1615,9 @@ void CreateScoreNames(SCORE_ENTRY* table, PLAYER_SCORE* score, int position)
 		if (i == position)
 		{
 			time = score->time;
-			if (time == -1)
+			if (GameType == GAME_CARNAGE && time != -1)
+				sprintf(ScoreTime[i], "$%d", time);
+			else if (time == -1)
 				sprintf(ScoreTime[i], "-:--.--");
 			else
 				sprintf(ScoreTime[i], "%d:%02d.%02d", time / 180000, time / 3000 + (time / 180000) * -0x3c, (time % 3000) / 0x1e);
@@ -1631,7 +1636,9 @@ void CreateScoreNames(SCORE_ENTRY* table, PLAYER_SCORE* score, int position)
 		{
 			time = table->time;
 
-			if (time == -1)
+			if (GameType == GAME_CARNAGE && time != -1)
+				sprintf(ScoreTime[i], "$%d", time);
+			else if (time == -1)
 				sprintf(ScoreTime[i], "-:--.--");
 			else
 				sprintf(ScoreTime[i], "%d:%02d.%02d", time / 180000, time / 3000 + (time / 180000) * -0x3c, (time % 3000) / 0x1e);
