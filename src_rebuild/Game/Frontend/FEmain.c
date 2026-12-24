@@ -514,7 +514,7 @@ char *areaNames[4][11] = {
 		M_LTXT_ID(MTXT_Leblon),
 		M_LTXT_ID(MTXT_Flamengo),
 		M_LTXT_ID(MTXT_Botafogo),
-		NULL,
+		M_LTXT_ID(MTXT_Urca),
 		NULL,
 		NULL,
 	},
@@ -665,6 +665,71 @@ static const char* GetSinglePlayerAreas(void)
 	}
 
 	return NULL;
+}
+
+// [A] Cops 'n Robbers has 4 areas per city. The first two are the original areas, the position
+// in the list is the gSubGameNumber. Missions are 420 + city * 8 + sub
+// (422/423 Chicago, 430/431 Havana, 438/439 Las Vegas, 446/447 Rio)
+static const char copsRobbersAreas[4][4] = {
+	{ 5, 0, 4, 10 },// Chicago: Ukrainian Village, Downtown, Meigs Field, Navy Pier
+	{ 4, 0, 7, 3 },	// Havana: Vedado, Necropolis de Colon, East Havana, The Docks
+	{ 3, 0, 7, 4 },	// Las Vegas: Mid Strip, Downtown, Airport, North Vegas
+	{ 1, 0, 8, 4 },	// Rio: Copacabana, Centro, Urca, Praca da Bandeira
+};
+
+static const char* GetCopsRobbersAreas(void)
+{
+	if (GameType != GAME_COPSANDROBBERS || GameLevel < 0 || GameLevel > 3)
+		return NULL;
+
+	return copsRobbersAreas[GameLevel];
+}
+
+// [A] builds the 4 area buttons on retail screens which have no user function.
+// Area screens are recognised by their two buttons setting gSubGameNumber to 0 and 1.
+static void SetupCopsRobbersButtons(PSXSCREEN* pScr)
+{
+	if (pScr->userFunctionNum != 0 || pScr->numButtons < 2 ||
+		pScr->buttons[0].var != FE_MAKEVAR(8, 0) || pScr->buttons[1].var != FE_MAKEVAR(8, 1))
+		return;
+
+	const char* areas = GetCopsRobbersAreas();
+
+	if (areas == NULL)
+	{
+		// the screen may be shared with other games, so remove our buttons again
+		if (pScr->numButtons == 4 && pScr->buttons[2].var == FE_MAKEVAR(8, 2))
+		{
+			pScr->numButtons = 2;
+			pScr->buttons[0].u = pScr->buttons[0].d = 2;
+			pScr->buttons[1].u = pScr->buttons[1].d = 1;
+		}
+
+		return;
+	}
+
+	const PSXBUTTON firstBtn = pScr->buttons[0];
+	const PSXBUTTON secondBtn = pScr->buttons[1];
+
+	for (int i = 0; i < 4; i++)
+	{
+		PSXBUTTON& btn = pScr->buttons[i];
+
+		if (i >= 2)
+		{
+			btn = secondBtn;
+			btn.y += (secondBtn.y - firstBtn.y) * (i - 1);
+			btn.s_y += (secondBtn.s_y - firstBtn.s_y) * (i - 1);
+			btn.var = FE_MAKEVAR(8, i);
+		}
+
+		btn.u = (i + 3) % 4 + 1;
+		btn.d = (i + 1) % 4 + 1;
+
+		strcpy(btn.Name, AREA_NAME(GameLevel, areas[i]));
+	}
+
+	pScr->numButtons = 4;
 }
 
 // [A] Quick Chase has an area screen after picking the city: { original area, new area } per city.
@@ -1075,6 +1140,8 @@ void SetupScreenSprts(PSXSCREEN *pScr)
 	printWarning("FE screen %d: userFunc=%d numButtons=%d first='%s'\n",
 		(int)(pScr - PsxScreens), pScr->userFunctionNum, pScr->numButtons, pScr->buttons[0].Name);
 #endif
+
+	SetupCopsRobbersButtons(pScr);
 
 	if (pScr->userFunctionNum == 0 || pScr->userFunctionNum == 128)
 	{
@@ -4053,6 +4120,9 @@ int GameNameScreen(int bSetup)
 
 		if (extraAreas == NULL)
 			extraAreas = GetSinglePlayerAreas();
+
+		if (extraAreas == NULL)
+			extraAreas = GetCopsRobbersAreas();
 
 		const char* chaseAreas = (GameType == GAME_PURSUIT) ? quickChaseAreas[GameLevel] : NULL;
 		int numAreas = extraAreas ? VEGAS_AREAS : 2;
