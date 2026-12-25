@@ -1520,6 +1520,10 @@ void PingInPedestrians(void)
 			// it might not be correct
 			pPed->pallet = (Random2(-28) % 5) + (Random2(-28) % 5) * 16;
 
+			// Driver 1: peds that spawn jogging wear shorts and a tank top
+			if (pPed->type == PED_ACTION_CIVRUN)
+				pPed->flags |= PED_FLAG_SPORTSWEAR;
+
 			SetupPedMotionData(pPed);
 
 			pPed->fpAgitatedState = NULL;
@@ -1530,6 +1534,10 @@ void PingInPedestrians(void)
 			rnd = Random2(0);
 
 			if ((rnd / 6) * 6 != rnd - 3)
+				return;
+
+			// joggers never get the heavy build
+			if (pPed->flags & PED_FLAG_SPORTSWEAR)
 				return;
 
 			pPed->flags |= 0x4000;

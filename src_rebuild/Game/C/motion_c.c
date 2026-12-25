@@ -523,10 +523,20 @@ void DrawBodySprite(LPPEDESTRIAN pDrawingPed, int boneId, VERTTYPE v1[2], VERTTY
 	int tpage;
 	int pal;
 	int cs, sn;
+	TEXTURE_PALS texPal;
 
 	bone = (LIMBS)(boneId & 127);
 	body_texture = MainPed[bone].ptd;
-	
+	texPal = MainPed[bone].texPal;
+
+	// bare upper arms (tank top) and shins (shorts)
+	if (pDrawingPed->pedType == CIVILIAN && (pDrawingPed->flags & PED_FLAG_SPORTSWEAR) &&
+		(bone == LELBOW || bone == RELBOW || bone == LFOOT || bone == RFOOT))
+	{
+		body_texture = &forearm1_texture;
+		texPal = ARM_PAL;
+	}
+
 	if (bDoingShadow)
 		z = sz + (scr_z / 2);
 	else
@@ -707,9 +717,9 @@ void DrawBodySprite(LPPEDESTRIAN pDrawingPed, int boneId, VERTTYPE v1[2], VERTTY
 		tpage = body_texture->tpageid;
 		clut = body_texture->clutid;
 
-		if (MainPed[bone].texPal != NO_PAL)
+		if (texPal != NO_PAL)
 		{
-			pal = MainPed[bone].texPal == JEANS_PAL ? (pDrawingPed->pallet >> 4) : (pDrawingPed->pallet & 0xf);
+			pal = texPal == JEANS_PAL ? (pDrawingPed->pallet >> 4) : (pDrawingPed->pallet & 0xf);
 
 			if (pal != 0)
 				clut = civ_clut[0][body_texture->texture_number][pal];

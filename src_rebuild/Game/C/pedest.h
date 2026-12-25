@@ -3,6 +3,9 @@
 
 #define TANNER_COLLIDER_CARID (MAX_CARS)
 
+// pPed->flags: jogging outfit. Must stay below 0x8000, DrawCiv shifts the model by (flags >> 15)
+#define PED_FLAG_SPORTSWEAR 0x100
+
 typedef struct SEATED_PEDESTRIANS* SEATEDPTR;
 
 extern SVECTOR tannerLookAngle;
