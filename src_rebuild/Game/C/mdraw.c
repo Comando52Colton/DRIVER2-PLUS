@@ -16,6 +16,8 @@
 #include "targets.h"
 #include "system.h"
 
+extern int gInterpPass;
+
 int gDisplayPosition = 0;
 
 // [D] [T]
@@ -103,7 +105,7 @@ void DrawMission(void)
 			PrintScaledString(SCREEN_H / 2 + SCREEN_H / 4, string, 32 - (g321GoDelay & 0x1f));
 		}
 	}
-	else if (!pauseflag)
+	else if (!pauseflag || gInterpPass)
 	{
 		if (Mission.message_timer[0] != 0)
 		{

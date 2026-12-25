@@ -568,6 +568,9 @@ int main(int argc, char** argv)
 
 		ini_sget(config, "render", "fullscreen", "%d", &fullScreen);
 		ini_sget(config, "render", "vsync", "%d", &g_cfg_swapInterval);
+
+		extern int gFrameInterpolation;
+		ini_sget(config, "render", "interpolation", "%d", &gFrameInterpolation);
 		ini_sget(config, "render", "pgxpTextureMapping", "%d", &g_cfg_pgxpTextureCorrection);
 		ini_sget(config, "render", "pgxpZbuffer", "%d", &g_cfg_pgxpZBuffer);
 		ini_sget(config, "render", "bilinearFiltering", "%d", &g_cfg_bilinearFiltering);

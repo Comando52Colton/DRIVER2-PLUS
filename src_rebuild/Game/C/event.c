@@ -24,6 +24,8 @@
 #include "cutrecorder.h"
 #include "cutscene.h"
 
+extern int gInterpPass;
+
 #define VEGAS_TRAIN_WAKE_MARGIN 1000
 
 struct FixedEvent // same as EVENT but different fields
@@ -3131,6 +3133,137 @@ static int IsTrainSoundSource(EVENT* ev, int isFixedEvent)
 
 	return 1;
 }
+
+#ifndef PSX
+// 60 FPS interpolation: moving event objects are blended on the in-between frame
+#define MAX_INTERP_EVENTS 256
+
+struct INTERP_EVENT
+{
+	EVENT* ev;
+	VECTOR position;
+	short rotation, flags;
+	int roll, bob;		// ferry only
+};
+
+struct INTERP_EVENTS
+{
+	INTERP_EVENT list[MAX_INTERP_EVENTS];
+	int count;
+	short pitch, roll;	// helicopter
+	SVECTOR boat;		// places the scenery carried by a ferry
+};
+
+static INTERP_EVENTS interpEvents[2];
+static int interpEventsCur = 0;
+
+void Interp_CaptureEvents(void)
+{
+	interpEventsCur ^= 1;
+	INTERP_EVENTS* s = &interpEvents[interpEventsCur];
+
+	s->count = 0;
+	s->pitch = HelicopterData.pitch;
+	s->roll = HelicopterData.roll;
+	s->boat = boatOffset;
+
+	for (EVENT* ev = firstEvent; ev && s->count < MAX_INTERP_EVENTS; ev = ev->next)
+	{
+		INTERP_EVENT* e = &s->list[s->count++];
+
+		e->ev = ev;
+		e->position = ev->position;
+		e->rotation = ev->rotation;
+		e->flags = ev->flags;
+		e->roll = (ev->flags & 0x800) ? ev->data[1] : 0;
+		e->bob = (ev->flags & 0x800) ? ev->data[2] : 0;
+	}
+}
+
+void Interp_ApplyEvents(void)
+{
+	const INTERP_EVENTS* b = &interpEvents[interpEventsCur];
+	const INTERP_EVENTS* a = &interpEvents[interpEventsCur ^ 1];
+
+	HelicopterData.pitch = (a->pitch + b->pitch) / 2;
+	HelicopterData.roll = (a->roll + b->roll) / 2;
+
+	// ferry cabins and pillars are drawn from this offset, so it has to move with the hull
+	if (ABS(b->boat.vy - a->boat.vy) <= 1500 && ABS(b->boat.vz - a->boat.vz) <= 1500)
+	{
+		boatOffset.vx = (a->boat.vx + b->boat.vx) / 2;
+		boatOffset.vy = (a->boat.vy + b->boat.vy) / 2;
+		boatOffset.vz = (a->boat.vz + b->boat.vz) / 2;
+	}
+
+	for (int i = 0; i < b->count; i++)
+	{
+		const INTERP_EVENT* eb = &b->list[i];
+		const INTERP_EVENT* ea = NULL;
+
+		// the list rarely changes, so the same index is almost always a match
+		if (i < a->count && a->list[i].ev == eb->ev)
+			ea = &a->list[i];
+
+		for (int j = 0; !ea && j < a->count; j++)
+		{
+			if (a->list[j].ev == eb->ev)
+				ea = &a->list[j];
+		}
+
+		if (!ea)
+			continue;
+
+		EVENT* ev = eb->ev;
+
+		// don't blend across a train looping back to the start of its track
+		if (ABS(eb->position.vx - ea->position.vx) > 1500 ||
+			ABS(eb->position.vy - ea->position.vy) > 1500 ||
+			ABS(eb->position.vz - ea->position.vz) > 1500)
+			continue;
+
+		ev->position.vx = (ea->position.vx + eb->position.vx) / 2;
+		ev->position.vy = (ea->position.vy + eb->position.vy) / 2;
+		ev->position.vz = (ea->position.vz + eb->position.vz) / 2;
+
+		int turn = DIFF_ANGLES(ea->rotation, eb->rotation);
+
+		if (turn != 0 && ABS(turn) < 512)
+			ev->rotation = (eb->rotation - turn / 2) & 0xfff;
+
+		if (eb->flags & 0x800)
+		{
+			ev->data[1] = (ea->roll + eb->roll) / 2;
+			ev->data[2] = (ea->bob + eb->bob) / 2;
+		}
+	}
+}
+
+// also undoes flag changes made while drawing the in-between frame
+void Interp_RestoreEvents(void)
+{
+	const INTERP_EVENTS* s = &interpEvents[interpEventsCur];
+
+	HelicopterData.pitch = s->pitch;
+	HelicopterData.roll = s->roll;
+	boatOffset = s->boat;
+
+	for (int i = 0; i < s->count; i++)
+	{
+		const INTERP_EVENT* e = &s->list[i];
+
+		e->ev->position = e->position;
+		e->ev->rotation = e->rotation;
+		e->ev->flags = e->flags;
+
+		if (e->flags & 0x800)
+		{
+			e->ev->data[1] = e->roll;
+			e->ev->data[2] = e->bob;
+		}
+	}
+}
+#endif // PSX
 
 // [D] [T]
 void DrawEvents(int camera)

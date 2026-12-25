@@ -60,6 +60,10 @@
 #include "state.h"
 #include "cutrecorder.h"
 
+#ifndef PSX
+#include <SDL_timer.h>
+#endif
+
 int levelstartpos[8][4] = {
 	{ 4785, -1024, -223340, 0},
 	{ -223276, 2048, -235167, 0},
@@ -805,7 +809,9 @@ void State_GameInit(void* param)
 
 #ifndef PSX
 	// set to 30 FPS VSync
-	PsyX_SetSwapInterval(2);
+	// interpolation presents two frames per tick, so each one gets a single refresh
+	extern int gFrameInterpolation;
+	PsyX_SetSwapInterval(gFrameInterpolation ? 1 : 2);
 	PsyX_EnableSwapInterval(1);
 #endif
 }
@@ -1270,16 +1276,21 @@ void StepSim(void)
 		car_data[1].totalDamage = 65535;
 }
 
+int ObjectDrawnValue = 0;
+
+int gFrameInterpolation = 0;	// config.ini [render] interpolation
+int gInterpPass = 0;			// set while drawing the in-between frame
+static int gCameraReady = 0;	// camera for this tick is already placed
+static int gTickVBlank = 0;
+
 // [A] checks VSync if can time step
 int FilterFrameTime()
 {
-	static int frame = 0;
-
 	// always stay 30 FPS (2 vblanks)
-	if (VSync(-1) - frame < 2)
+	if (VSync(-1) - gTickVBlank < 2)
 		return 0;
 
-	frame = VSync(-1);
+	gTickVBlank = VSync(-1);
 
 	return 1;
 }
@@ -1613,17 +1624,246 @@ void State_GameLoop(void* param)
 	_CutRec_Step();
 }
 
-int ObjectDrawnValue = 0;
+#ifndef PSX
+
+struct INTERP_CAMERA
+{
+	VECTOR position;
+	SVECTOR angle;
+	MATRIX view, inverse, face;
+};
+
+struct INTERP_CAR
+{
+	MATRIX where, draw;
+	int model, controlType;
+};
+
+struct INTERP_PED
+{
+	LPPEDESTRIAN ped;
+	VECTOR_NOPAD position;
+	SVECTOR dir;
+};
+
+struct INTERP_STATE
+{
+	int frame;
+	INTERP_CAMERA camera;
+	INTERP_CAR cars[MAX_CARS];
+	INTERP_PED peds[MAX_PEDESTRIANS];
+	int numPeds;
+};
+
+static INTERP_STATE interpPrev = { -1 };
+static INTERP_STATE interpCurr = { -1 };
+
+static void Interp_Capture(INTERP_STATE* s)
+{
+	s->frame = FrameCnt;
+
+	s->camera.position = camera_position;
+	s->camera.angle = camera_angle;
+	s->camera.view = camera_matrix;
+	s->camera.inverse = inv_camera_matrix;
+	s->camera.face = face_camera;
+
+	for (int i = 0; i < MAX_CARS; i++)
+	{
+		s->cars[i].where = car_data[i].hd.where;
+		s->cars[i].draw = car_data[i].hd.drawCarMat;
+		s->cars[i].model = car_data[i].ap.model;
+		s->cars[i].controlType = car_data[i].controlType;
+	}
+
+	s->numPeds = 0;
+
+	for (LPPEDESTRIAN ped = pUsedPeds; ped && s->numPeds < MAX_PEDESTRIANS; ped = ped->pNext)
+	{
+		INTERP_PED* p = &s->peds[s->numPeds++];
+		p->ped = ped;
+		p->position = ped->position;
+		p->dir = ped->dir;
+	}
+}
+
+// a jump this large is a camera cut or a respawn, not movement
+static int Interp_IsJump(int dx, int dy, int dz)
+{
+	return ABS(dx) > 1500 || ABS(dy) > 1500 || ABS(dz) > 1500;
+}
+
+static int Interp_HalfAngle(int a, int b)
+{
+	return (a + DIFF_ANGLES(a, b) / 2) & 0xfff;
+}
+
+static void Interp_HalfMatrix(MATRIX* out, const MATRIX* a, const MATRIX* b)
+{
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+			out->m[i][j] = (a->m[i][j] + b->m[i][j]) / 2;
+
+		out->t[i] = a->t[i] + (b->t[i] - a->t[i]) / 2;
+	}
+}
+
+// move the drawable state half way back towards the previous tick
+static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
+{
+	const INTERP_CAMERA* ca = &a->camera;
+	const INTERP_CAMERA* cb = &b->camera;
+
+	if (!Interp_IsJump(cb->position.vx - ca->position.vx, cb->position.vy - ca->position.vy, cb->position.vz - ca->position.vz) &&
+		ABS(DIFF_ANGLES(ca->angle.vy, cb->angle.vy)) < 512)
+	{
+		camera_position.vx = (ca->position.vx + cb->position.vx) / 2;
+		camera_position.vy = (ca->position.vy + cb->position.vy) / 2;
+		camera_position.vz = (ca->position.vz + cb->position.vz) / 2;
+
+		camera_angle.vx = Interp_HalfAngle(ca->angle.vx, cb->angle.vx);
+		camera_angle.vy = Interp_HalfAngle(ca->angle.vy, cb->angle.vy);
+		camera_angle.vz = Interp_HalfAngle(ca->angle.vz, cb->angle.vz);
+
+		Interp_HalfMatrix(&camera_matrix, &ca->view, &cb->view);
+		Interp_HalfMatrix(&inv_camera_matrix, &ca->inverse, &cb->inverse);
+		Interp_HalfMatrix(&face_camera, &ca->face, &cb->face);
+	}
+
+	for (int i = 0; i < MAX_CARS; i++)
+	{
+		const INTERP_CAR* pa = &a->cars[i];
+		const INTERP_CAR* pb = &b->cars[i];
+
+		if (pb->controlType == CONTROL_TYPE_NONE || pa->controlType != pb->controlType || pa->model != pb->model)
+			continue;
+
+		if (Interp_IsJump(pb->where.t[0] - pa->where.t[0], pb->where.t[1] - pa->where.t[1], pb->where.t[2] - pa->where.t[2]))
+			continue;
+
+		Interp_HalfMatrix(&car_data[i].hd.where, &pa->where, &pb->where);
+		Interp_HalfMatrix(&car_data[i].hd.drawCarMat, &pa->draw, &pb->draw);
+	}
+
+	for (int i = 0; i < b->numPeds; i++)
+	{
+		const INTERP_PED* pb = &b->peds[i];
+
+		for (int j = 0; j < a->numPeds; j++)
+		{
+			const INTERP_PED* pa = &a->peds[j];
+
+			if (pa->ped != pb->ped)
+				continue;
+
+			if (!Interp_IsJump(pb->position.vx - pa->position.vx, pb->position.vy - pa->position.vy, pb->position.vz - pa->position.vz))
+			{
+				pb->ped->position.vx = (pa->position.vx + pb->position.vx) / 2;
+				pb->ped->position.vy = (pa->position.vy + pb->position.vy) / 2;
+				pb->ped->position.vz = (pa->position.vz + pb->position.vz) / 2;
+				pb->ped->dir.vy = Interp_HalfAngle(pa->dir.vy, pb->dir.vy);
+			}
+			break;
+		}
+	}
+}
+
+static void Interp_Restore(const INTERP_STATE* s)
+{
+	camera_position = s->camera.position;
+	camera_angle = s->camera.angle;
+	camera_matrix = s->camera.view;
+	inv_camera_matrix = s->camera.inverse;
+	face_camera = s->camera.face;
+
+	for (int i = 0; i < MAX_CARS; i++)
+	{
+		car_data[i].hd.where = s->cars[i].where;
+		car_data[i].hd.drawCarMat = s->cars[i].draw;
+	}
+
+	for (int i = 0; i < s->numPeds; i++)
+	{
+		s->peds[i].ped->position = s->peds[i].position;
+		s->peds[i].ped->dir = s->peds[i].dir;
+	}
+}
+
+// in event.c
+extern void Interp_CaptureEvents(void);
+extern void Interp_ApplyEvents(void);
+extern void Interp_RestoreEvents(void);
+
+// draws and presents a frame half way between the previous tick and this one
+static void Interp_DrawMidFrame(void)
+{
+	if (!gFrameInterpolation || pauseflag || FastForward || FadingScreen || FrameCnt <= 5)
+		return;
+
+	// place the camera exactly once per tick, as without interpolation
+	CurrentPlayerView = 0;
+	InitCamera(&player[0]);
+	gCameraReady = 1;
+
+	Interp_Capture(&interpCurr);
+	Interp_CaptureEvents();
+
+	if (interpPrev.frame == FrameCnt - 1)
+	{
+		Interp_Apply(&interpPrev, &interpCurr);
+		Interp_ApplyEvents();
+
+		// pauseflag stops the draw code from advancing effects a second time
+		gInterpPass = 1;
+		pauseflag = 1;
+
+		// must differ from the real frame so cached object matrices are rebuilt
+		ObjectDrawnValue = FrameCnt + 2048;
+
+		RenderGame2(0);
+
+		DrawSync(0);
+		PutDispEnv(&current->disp);
+		PutDrawEnv(&current->draw);
+		DrawOTag((u_long*)(current->ot + OTSIZE - 1));
+		PsyX_EndScene();
+		ClearCurrentDrawBuffers();
+
+		// PsyX works out the screen offset from the last two PutDispEnv calls.
+		// Put the other buffer back so the real frame isn't shifted off screen.
+		PutDispEnv(&last->disp);
+
+		pauseflag = 0;
+		gInterpPass = 0;
+
+		Interp_Restore(&interpCurr);
+		Interp_RestoreEvents();
+
+		// show the real frame one vblank later
+		while (VSync(-1) - gTickVBlank < 1)
+			SDL_Delay(1);
+	}
+
+	interpPrev = interpCurr;
+}
+
+#endif // PSX
+
 
 // [D] [T]
 void DrawGame(void)
 {
 	if (NumPlayers == 1 || NoPlayerControl)
 	{
+#ifndef PSX
+		Interp_DrawMidFrame();
+#endif
 		ObjectDrawnValue = FrameCnt;
 		DrawPauseMenus();
 
 		RenderGame2(0);
+		gCameraReady = 0;
 		SwapDrawBuffers();
 	}
 	else
@@ -2137,9 +2377,20 @@ void FadeScreen(int end_value)
 	SetupScreenFade(-32, end_value, gFastLoadingScreens ? 128 : 8);
 	FadingScreen = 1;
 
+#ifndef PSX
+	// this loop is timed by vsync alone, so keep the fade at its normal speed
+	if (gFrameInterpolation)
+		PsyX_SetSwapInterval(2);
+#endif
+
 	do {
 		RenderGame();
 	} while (FadingScreen);
+
+#ifndef PSX
+	if (gFrameInterpolation)
+		PsyX_SetSwapInterval(1);
+#endif
 
 	DrawSync(0);
 	SetDispMask(0);
@@ -2257,7 +2508,9 @@ void RenderGame2(int view)
 	int notInDreaAndStevesEvilLair;
 
 	CurrentPlayerView = view;
-	InitCamera(&player[view]);
+
+	if (!gCameraReady)
+		InitCamera(&player[view]);
 
 #ifndef PSX
 	int screenW, screenH;
@@ -2268,7 +2521,8 @@ void RenderGame2(int view)
 	FrAng = ratan2(160, float(scr_z) * aspectVar * 1.35f);
 
 	extern void DoFreeCamera();
-	DoFreeCamera();
+	if (!gInterpPass)
+		DoFreeCamera();
 #else
 	FrAng = ratan2(160, scr_z);
 #endif

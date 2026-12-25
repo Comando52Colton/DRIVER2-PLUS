@@ -20,6 +20,8 @@
 #include "ASM/rndrasm.h"
 #include "cutscene.h"
 
+extern int gInterpPass;
+
 MODEL* gBombModel;
 
 static BOMB ThrownBombs[MAX_THROWN_BOMBS];
@@ -95,7 +97,8 @@ void DrawThrownBombs(void)
 	{
 		add_haze(flashval, flashval, 7);
 
-		flashval -= 10;
+		if (!gInterpPass)
+			flashval -= 10;
 
 		if (flashval < 1)
 			gWantFlash = 0;

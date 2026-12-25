@@ -3605,6 +3605,8 @@ void ReleaseRainDrop(int RainIndex)
 	gRainAlloc[gNextRainDrop] = RainIndex;
 }
 
+extern int gInterpPass;
+
 // [D] [T]
 void DisplaySplashes(void)
 {
@@ -3620,7 +3622,7 @@ void DisplaySplashes(void)
 	int ang;
 	int SplashNo, SplashFrac;
 
-	if (pauseflag != 0)
+	if (pauseflag != 0 && !gInterpPass)
 		return;
 
 	SplashNo = gRainCount >> 1;

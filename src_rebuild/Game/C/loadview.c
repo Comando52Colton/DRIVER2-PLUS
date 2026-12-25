@@ -11,6 +11,8 @@
 #include "main.h"
 #include "cutscene.h"
 
+extern int gInterpPass;
+
 DRAWENV load_draw = { 0 };
 DISPENV load_disp = { 0 };
 
@@ -430,13 +432,15 @@ void DisplayMissionTitle(void)
 		bMissionTitleFade = CameraCnt;
 	}
 
-	if (bMissionTitleFade && !pauseflag) 
+	// draw on both frames, but only step the fade on the real one
+	if (bMissionTitleFade && (!pauseflag || gInterpPass)) 
 	{
-		fadeVal -= 6;
+		if (!gInterpPass)
+			fadeVal -= 6;
 
 		if (NoPlayerControl != 0)
 		{
-			if (fadeVal < 0) 
+			if (fadeVal < 0 && !gInterpPass) 
 			{
 				bMissionTitleFade = 0;
 				

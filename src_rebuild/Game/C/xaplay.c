@@ -123,9 +123,11 @@ int gNumXASubtitles = 0;
 int gXASubtitleTime = 0;
 int gXASubtitlePauseTime = 0;
 
+extern int gInterpPass;
+
 void PrintXASubtitles(int yPos)
 {
-	if (gSubtitles == 0 || pauseflag)
+	if (gSubtitles == 0 || (pauseflag && !gInterpPass))
 		return;
 	
 	if (gPlaying == 0 || g_wavData == NULL)

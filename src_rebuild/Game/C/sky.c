@@ -468,6 +468,66 @@ RECT16 sun_source = {
 		10
 };
 
+#ifndef PSX
+// PsyCross reads the screen back a few frames late, so the sun in that image is
+// where it was then, not where it is now. Check recent positions as well.
+#define SUN_HISTORY 8
+
+static DVECTOR sunHistory[SUN_HISTORY];
+static int sunHistoryCount = 0;
+static int sunHistoryNext = 0;
+
+static void RememberSunPosition(int x, int y)
+{
+	sunHistory[sunHistoryNext].vx = x;
+	sunHistory[sunHistoryNext].vy = y;
+
+	sunHistoryNext = (sunHistoryNext + 1) % SUN_HISTORY;
+
+	if (sunHistoryCount < SUN_HISTORY)
+		sunHistoryCount++;
+}
+
+static int SampleSunHistory(void)
+{
+	ushort pixels[16 * 10];
+	int best = 0;
+
+	for (int i = 0; i < sunHistoryCount; i++)
+	{
+		// the image may be in either screen buffer
+		for (int b = 0; b < 2; b++)
+		{
+			RECT16 rect;
+			rect.x = sunHistory[i].vx;
+			rect.y = sunHistory[i].vy + (b ? last : current)->disp.disp.y;
+			rect.w = 16;
+			rect.h = 10;
+
+			StoreImage(&rect, (u_long*)pixels);
+
+			int count = 0;
+
+			for (int y = 0; y < 10; y++)
+			{
+				for (int x = 0; x < 12; x++)
+				{
+					ushort p = pixels[y * 16 + x];
+
+					if (p == 0xFFFF || p == 0x7fff)
+						count++;
+				}
+			}
+
+			if (count > best)
+				best = count;
+		}
+	}
+
+	return best;
+}
+#endif // PSX
+
 // [D] [T]
 void DrawLensFlare(void)
 {
@@ -517,6 +577,7 @@ void DrawLensFlare(void)
 	col.b = col.r;
 
 	// get the sun brightness from framebuffer copy
+#ifdef PSX
 	if (gTimeOfDay != TIME_NIGHT && last_attempt_failed == 0)
 	{
 		pwBuffer = buffer;
@@ -542,6 +603,10 @@ void DrawLensFlare(void)
 		}
 		while (bufferY < 10);
 	}
+#else
+	if (gTimeOfDay != TIME_NIGHT)
+		flare_col = SampleSunHistory();
+#endif
 
 	gte_SetRotMatrix(&inv_camera_matrix);
 	gte_SetTransVector(&dummy);
@@ -661,6 +726,10 @@ void DrawLensFlare(void)
 		{
 			last_attempt_failed = 0;
 
+#ifndef PSX
+			RememberSunPosition(sun_pers_conv_position.vx, sun_pers_conv_position.vy);
+#endif
+
 			source.x = sun_pers_conv_position.vx;
 			source.y = sun_pers_conv_position.vy + last->disp.disp.y;
 
@@ -678,6 +747,11 @@ void DrawLensFlare(void)
 		else
 		{
 			last_attempt_failed = 1;
+
+#ifndef PSX
+			// off screen: forget old positions so the flare doesn't linger
+			sunHistoryCount = 0;
+#endif
 		}
 	}
 }

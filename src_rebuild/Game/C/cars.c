@@ -20,6 +20,8 @@
 #include "glaunch.h"
 #include "ASM/rndrasm.h"
 
+extern int gInterpPass;
+
 struct plotCarGlobals
 {
 	u_char* primptr;
@@ -1551,7 +1553,7 @@ void DrawCar(CAR_DATA* cp, int view)
 
 		if (cp->totalDamage >= maxDamage)
 		{
-			if (WheelSpeed + 59999U < 119999)
+			if (WheelSpeed + 59999U < 119999 && !gInterpPass)
 				AddFlamingEngine(cp);
 
 			doSmoke = 2;
@@ -1567,11 +1569,11 @@ void DrawCar(CAR_DATA* cp, int view)
 			}
 		}
 
-		if (doSmoke && WheelSpeed + 399999U < 1199999)
+		if (doSmoke && WheelSpeed + 399999U < 1199999 && !gInterpPass)
 			AddSmokingEngine(cp, doSmoke - 1, WheelSpeed);
 
 #if ENABLE_GAME_ENCHANCEMENTS
-		if (SilenceThisCar(cp->id) == 0)
+		if (SilenceThisCar(cp->id) == 0 && !gInterpPass)
 			AddExhaustSmoke(cp, doSmoke > 1, WheelSpeed);
 #endif
 

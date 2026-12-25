@@ -12,6 +12,8 @@
 #include "players.h"
 #include "main.h"
 
+extern int gInterpPass;
+
 #if USE_PC_FILESYSTEM
 extern int gContentOverride;
 
@@ -303,7 +305,7 @@ void HandlePlayerHubcaps(int playerId)
 
 	cp = &car_data[playerCarId];
 
-	if (gHubcap.Duration < 1 && gHubcapTime == 0)
+	if (gHubcap.Duration < 1 && gHubcapTime == 0 && !gInterpPass)
 	{
 		VelocityMagnitude = cp->st.n.angularVelocity[0] + cp->st.n.angularVelocity[1] + cp->st.n.angularVelocity[2];
 
