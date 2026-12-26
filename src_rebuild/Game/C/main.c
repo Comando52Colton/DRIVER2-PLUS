@@ -62,6 +62,7 @@
 
 #ifndef PSX
 #include <SDL_timer.h>
+#include "PsyX/PsyX_render.h"
 #endif
 
 int levelstartpos[8][4] = {
@@ -1795,6 +1796,163 @@ extern void Interp_CaptureEvents(void);
 extern void Interp_ApplyEvents(void);
 extern void Interp_RestoreEvents(void);
 
+extern "C" DISPENV activeDispEnv;
+int gDrawingMirror = 0;
+int gMirrorAnimateCars = 0;
+
+// Rear view mirror: draws the world behind the player's car into a strip at the top of the screen.
+// Call after the main view has been sent to PsyX, while 'current' is empty. Leaves it empty.
+static void DrawRearViewMirror(void)
+{
+	const int w = 118, h = 32;			// size in PSX screen units
+	const int x = (320 - w) / 2, y = 4;
+	const int cameraHeight = 130;
+	const int zoom = 128;				// lower is a wider view
+
+	const int carId = player[0].playerCarId;
+
+	if (!gDoRearViewMirror || NumPlayers != 1 || NoPlayerControl || gShowMap ||
+		FadingScreen || carId < 0)
+		return;
+
+	CAR_DATA* cp = &car_data[carId];
+
+	const VECTOR oldPosition = camera_position;
+	const SVECTOR oldAngle = camera_angle;
+	const MATRIX oldView = camera_matrix;
+	const MATRIX oldInverse = inv_camera_matrix;
+	const MATRIX oldFace = face_camera;
+	const int oldFrAng = FrAng;
+	const int oldScrZ = scr_z;
+	const int oldDrawnValue = ObjectDrawnValue;
+	const int oldPause = pauseflag;
+	const int oldInterp = gInterpPass;
+
+	// don't advance smoke, animations etc a second time
+	pauseflag = 1;
+	gInterpPass = 1;
+	gDrawingMirror = 1;
+	gMirrorAnimateCars = !oldPause && !oldInterp;
+
+	// must differ from the main view so cached object matrices are rebuilt
+	ObjectDrawnValue = FrameCnt + 4096;
+
+	camera_position.vx = cp->hd.where.t[0];
+	camera_position.vy = -cp->hd.where.t[1] - cameraHeight;
+	camera_position.vz = cp->hd.where.t[2];
+
+	camera_angle.vx = 0;
+	// take the heading from the matrix, which is interpolated (hd.direction isn't)
+	camera_angle.vy = (2048 - ratan2(cp->hd.where.m[0][2], cp->hd.where.m[2][2])) & 4095;	// backwards
+	camera_angle.vz = 0;
+
+	SetGeomOffset(x + w / 2, y + h / 2);
+	SetGeomScreen(scr_z = zoom);
+	FrAng = 400;
+
+	BuildWorldMatrix();
+	Set_Inv_CameraMatrix();
+	SetCameraVector();
+
+	setupYet = 0;
+	SetupDrawMapPSX();
+
+	DrawEvents(1);
+
+	Set_Inv_CameraMatrix();
+	SetCameraVector();
+	setupYet = 0;
+	SetupDrawMapPSX();
+
+	DrawEvents(0);
+
+	if (Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue))
+		DrawSkyDome();
+
+	// smoke, sparks and other debris (only drawn, not moved, while pauseflag is set)
+	current->ot += 10;
+	HandleDebris();
+	current->ot -= 10;
+
+	DrawAllExplosions();
+
+	DrawAllTheCars(0);
+
+	if (gLoadedMotionCapture != 0)
+		DrawAllPedestrians();
+
+	// clip to the mirror
+	DRAWENV env = current->draw;
+	// PsyX rounds the clip area down and to the left by a pixel or two,
+	// so pull the left and bottom edges in to keep it under the frame
+	env.clip.x = activeDispEnv.disp.x + x + 1;
+	env.clip.y = activeDispEnv.disp.y + y;
+	env.clip.w = w - 1;
+	env.clip.h = h - 1;
+	env.ofs[0] = activeDispEnv.disp.x;
+	env.ofs[1] = activeDispEnv.disp.y;
+
+	// clear the main view's colour and depth inside the mirror
+	GR_SetupClipMode(&env.clip, 1);
+	GR_Clear(env.clip.x, env.clip.y, env.clip.w, env.clip.h, 0, 0, 0);
+
+	PutDrawEnv(&env);
+	DrawOTag((u_long*)(current->ot + OTSIZE - 1));
+	ClearCurrentDrawBuffers();
+
+	// otherwise next frame's depth and stencil clear only covers the mirror
+	GR_FlipScreenRect(&env.clip);
+	GR_SetScissorState(0);
+
+	// the frame is drawn unclipped, over the edges of the mirror
+	// one unit wide, like the mini-map's border
+	const RECT16 border[4] = { { x, y, w, 1 }, { x, y + h - 1, w, 1 }, { x, y, 1, h }, { x + w - 1, y, 1, h } };
+
+	for (int i = 0; i < 4; i++)
+	{
+		TILE* tile = (TILE*)current->primptr;
+
+		setTile(tile);
+		setRGB0(tile, 0, 0, 0);
+		setXY0(tile, border[i].x, border[i].y);
+		setWH(tile, border[i].w, border[i].h);
+
+		addPrim(current->ot, tile);
+		current->primptr += sizeof(TILE);
+	}
+
+	env.clip = activeDispEnv.disp;
+
+	PutDrawEnv(&env);
+	DrawOTag((u_long*)(current->ot + OTSIZE - 1));
+	ClearCurrentDrawBuffers();
+
+#ifdef DYNAMIC_LIGHTING
+	// don't let lights collected for the mirror carry into the next main view
+	gNumDlights = 0;
+#endif
+
+	// put the main view back
+	camera_position = oldPosition;
+	camera_angle = oldAngle;
+	camera_matrix = oldView;
+	inv_camera_matrix = oldInverse;
+	face_camera = oldFace;
+	FrAng = oldFrAng;
+	ObjectDrawnValue = oldDrawnValue;
+	pauseflag = oldPause;
+	gInterpPass = oldInterp;
+	gDrawingMirror = 0;
+
+	SetGeomOffset(320 / 2, SCREEN_H / 2);
+	SetGeomScreen(scr_z = oldScrZ);
+	Set_Inv_CameraMatrix();
+	SetCameraVector();
+
+	setupYet = 0;
+	SetupDrawMapPSX();
+}
+
 // draws and presents a frame half way between the previous tick and this one
 static void Interp_DrawMidFrame(void)
 {
@@ -1827,8 +1985,9 @@ static void Interp_DrawMidFrame(void)
 		PutDispEnv(&current->disp);
 		PutDrawEnv(&current->draw);
 		DrawOTag((u_long*)(current->ot + OTSIZE - 1));
-		PsyX_EndScene();
 		ClearCurrentDrawBuffers();
+		DrawRearViewMirror();
+		PsyX_EndScene();
 
 		// PsyX works out the screen offset from the last two PutDispEnv calls.
 		// Put the other buffer back so the real frame isn't shifted off screen.
@@ -1865,6 +2024,9 @@ void DrawGame(void)
 		RenderGame2(0);
 		gCameraReady = 0;
 		SwapDrawBuffers();
+#ifndef PSX
+		DrawRearViewMirror();
+#endif
 	}
 	else
 	{

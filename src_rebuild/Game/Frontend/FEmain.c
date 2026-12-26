@@ -9,6 +9,7 @@
 #include "C/mission.h"
 #include "C/time.h"
 #include "C/loadsave.h"
+#include "C/overlay.h"
 #include "C/pad.h"
 #include "C/loadview.h"
 #include "C/pres.h"
@@ -379,6 +380,7 @@ int TimeOfDaySelectScreen(int bSetup);
 int DemoScreen(int bSetup);
 int MiniCarsOnOffScreen(int bSetup);
 int VegasAreaScreen(int bSetup);
+int MirrorOnOffScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -405,7 +407,8 @@ screenFunc fpUserFunctions[] = {
 	TimeOfDaySelectScreen,
 	DemoScreen,
 	MiniCarsOnOffScreen,
-	VegasAreaScreen		// [A] userFunctionNum 25
+	VegasAreaScreen,	// [A] userFunctionNum 25
+	MirrorOnOffScreen	// [A] userFunctionNum 26
 };
 
 char* gfxNames[4] = {
@@ -730,6 +733,49 @@ static void SetupCopsRobbersButtons(PSXSCREEN* pScr)
 	}
 
 	pScr->numButtons = 4;
+}
+
+// [A] adds a Rear View Mirror button above Secret on the Options > Gameplay screen
+static void SetupMirrorButton(PSXSCREEN* pScr)
+{
+	const int at = 4;			// Controller is above, Secret moves down
+	const int newId = at + 1;	// button ids are 1-based
+
+	if (pScr->userFunctionNum != 18 || pScr->numButtons != 5)
+		return;
+
+	const int spacing = pScr->buttons[at].y - pScr->buttons[at - 1].y;
+	const int spacingS = pScr->buttons[at].s_y - pScr->buttons[at - 1].s_y;
+
+	for (int i = 0; i < pScr->numButtons; i++)
+	{
+		PSXBUTTON& b = pScr->buttons[i];
+
+		if (b.u >= newId) b.u++;
+		if (b.d >= newId) b.d++;
+		if (b.l >= newId) b.l++;
+		if (b.r >= newId) b.r++;
+	}
+
+	pScr->buttons[at + 1] = pScr->buttons[at];
+	pScr->buttons[at + 1].y += spacing;
+	pScr->buttons[at + 1].s_y += spacingS;
+	pScr->buttons[at + 1].u = newId;
+
+	PSXBUTTON& btn = pScr->buttons[at];
+
+	btn = pScr->buttons[at - 1];
+	btn.y += spacing;
+	btn.s_y += spacingS;
+	btn.u = at;
+	btn.d = newId + 1;
+	btn.l = btn.r = newId;
+	btn.action = FE_MAKEVAR(BTN_NEXT_SCREEN, 41);
+	btn.var = -1;
+	strcpy(btn.Name, "Rear View Mirror");
+
+	pScr->buttons[at - 1].d = newId;
+	pScr->numButtons++;
 }
 
 // [A] adds a Carnage button below Survival on the retail screens, and removes it for two players
@@ -1121,8 +1167,12 @@ void SetVariable(int var)
 		case 15: // [A] mini cars cheat
 		{
 			ActiveCheats.cheat13 = value;
+			break;
 		}
 #endif
+		case 16: // [A]
+			gDoRearViewMirror = value;
+			break;
 	}
 }
 
@@ -1667,6 +1717,13 @@ void LoadFrontendScreens(int full)
 			}
 		}
 #endif // PSX
+
+		// [A] rear view mirror button and its on/off screen
+		PsxScreens[41] = PsxScreens[31];
+		PsxScreens[41].userFunctionNum = 26;		// MirrorOnOffScreen
+		PsxScreens[41].buttons[0].var = FE_MAKEVAR(16, 1);
+		PsxScreens[41].buttons[1].var = FE_MAKEVAR(16, 0);
+		SetupMirrorButton(&PsxScreens[15]);
 
 #if ENABLE_BONUS_CONTENT
 		 // make mini cars cheat screen
@@ -4176,6 +4233,16 @@ int MiniCarsOnOffScreen(int bSetup)
 		else
 			pCurrButton = pCurrScreen->buttons;
 
+		return 1;
+	}
+	return 0;
+}
+
+int MirrorOnOffScreen(int bSetup)
+{
+	if (bSetup)
+	{
+		pCurrButton = pCurrScreen->buttons + (gDoRearViewMirror ? 0 : 1);
 		return 1;
 	}
 	return 0;

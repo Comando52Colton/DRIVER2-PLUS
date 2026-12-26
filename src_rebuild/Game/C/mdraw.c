@@ -40,11 +40,21 @@ void DrawTimer(MR_TIMER* timer)
 				SetTextColour(32, 128, 32);
 		}
 
+		int x = timer->x;
+		int y = timer->y;
+
+		// the mirror takes the timer's spot, so move it to the bottom left
+		if (gDoRearViewMirror && NumPlayers == 1)
+		{
+			x = gOverlayXPos;
+			y = SCREEN_H - 40;
+		}
+
 		sprintf(string, "%02d:%02d", (u_int)timer->min, (u_int)timer->sec);
-		digit_pos = PrintDigit((int)timer->x, (int)timer->y, string);
+		digit_pos = PrintDigit(x, y, string);
 
 		sprintf(string, ".%02d", (u_int)timer->frac);
-		PrintString(string, digit_pos, (int)timer->y + 13);
+		PrintString(string, digit_pos, y + 13);
 	}
 }
 

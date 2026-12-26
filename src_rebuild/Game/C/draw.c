@@ -485,6 +485,13 @@ int gForceLowDetailCars = 0;
 int num_cars_drawn = 0;
 
 // [D] [T]
+#include "players.h"
+#include "pause.h"
+
+extern int gDrawingMirror;
+extern int gMirrorAnimateCars;
+unsigned int gCarsDrawnInMainView = 0;	// one bit per car id
+
 void DrawAllTheCars(int view)
 {
 	static int car_distance[MAX_CARS]; // offset 0x0
@@ -501,9 +508,13 @@ void DrawAllTheCars(int view)
 	num_cars_drawn = 0;
 	num_cars_to_draw = 0;
 
+	if (!gDrawingMirror)
+		gCarsDrawnInMainView = 0;
+
 	cp = &car_data[MAX_CARS - 1];
 	do {
 		if (cp->controlType != CONTROL_TYPE_NONE && 
+			!(gDrawingMirror && cp->id == player[0].playerCarId) &&
 			PositionVisible((VECTOR*)cp->hd.where.t))
 		{
 			// XZ distance estimation
@@ -564,10 +575,18 @@ void DrawAllTheCars(int view)
 			if (cars_to_draw[i]->controlType == CONTROL_TYPE_PLAYER)
 				gForceLowDetailCars = 0;
 
+			// siren and indicator animations advance as a car is drawn, so let the
+			// mirror advance the cars that the main view didn't draw
+			if (gDrawingMirror)
+				pauseflag = !gMirrorAnimateCars || (gCarsDrawnInMainView & (1u << cars_to_draw[i]->id));
+
 			DrawCar(cars_to_draw[i], view);
 			
 			spacefree -= 2000;
 		}
+
+		if (gDrawingMirror)
+			pauseflag = 1;
 	}
 }
 

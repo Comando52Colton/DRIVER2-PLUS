@@ -44,6 +44,7 @@ PERCENTAGE_BAR FelonyBar;
 PERCENTAGE_BAR ProxyBar;
 
 int gDoOverlays = 1;
+int gDoRearViewMirror = 0;
 int gWidescreenOverlayAlign = 0; // [A] custom widescreen alignment by PSX hack
 
 #define PERCENTAGE_BAR_WIDTH 102
@@ -756,7 +757,8 @@ void DisplayOverlays(void)
 		DrawDrivingGameOverlays();
 		DrawOverheadMap();
 
-		if (CopsCanSeePlayer)
+		// like Driver 1, the mirror replaces the cop indicators
+		if (CopsCanSeePlayer && !(gDoRearViewMirror && NumPlayers == 1))
 		{
 			felony = GetPlayerFelony(&MainPlayer);
 

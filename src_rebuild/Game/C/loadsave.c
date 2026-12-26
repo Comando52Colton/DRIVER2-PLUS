@@ -1,4 +1,5 @@
 #include "driver2.h"
+#include "overlay.h"
 #include "loadsave.h"
 #include "replays.h"
 #include "system.h"
@@ -57,11 +58,15 @@ struct CONFIG_SAVE_HEADER
 
 	u_int carnageMagic;
 	CARNAGE_TABLES CarnageTables;
+
+	u_int mirrorMagic;
+	int gDoRearViewMirror;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
 #define EXTRA_TRAIL_MAGIC	0x4C525458
 #define CARNAGE_MAGIC		0x474E5243
+#define MIRROR_MAGIC		0x5252494D
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -488,6 +493,9 @@ int SaveConfigData(char* buffer)
 	header->carnageMagic = CARNAGE_MAGIC;
 	header->CarnageTables = CarnageTables;
 
+	header->mirrorMagic = MIRROR_MAGIC;
+	header->gDoRearViewMirror = gDoRearViewMirror;
+
 	return sizeof(CONFIG_SAVE_HEADER);
 }
 
@@ -528,6 +536,9 @@ int LoadConfigData(char* buffer)
 
 	if (header->carnageMagic == CARNAGE_MAGIC)
 		CarnageTables = header->CarnageTables;
+
+	if (header->mirrorMagic == MIRROR_MAGIC)
+		gDoRearViewMirror = header->gDoRearViewMirror;
 
 	return 1;
 }

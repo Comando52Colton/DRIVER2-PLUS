@@ -121,6 +121,11 @@ void SetDisplayPosition(int direction)
 	gDisplayPosition ^= 1;
 }
 
+void ToggleRearViewMirror(int direction)
+{
+	gDoRearViewMirror ^= 1;
+}
+
 void ToggleInvincibility(int direction)
 {
 	extern int gInvincibleCar;
@@ -307,6 +312,7 @@ MENU_ITEM MainPauseItems[] =
 	{ G_LTXT_ID(GTXT_MusicVolume), PAUSE_TYPE_MUSICVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&MusicVolume, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_FilmDirector), 1u, 2u, NULL, MENU_QUIT_DIRECTOR, NULL},
 	{ G_LTXT_ID(GTXT_QuickReplay),1u,2u,NULL,MENU_QUIT_QUICKREPLAY,NULL},
+	{ "Rear View Mirror", PAUSE_TYPE_FUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
 #if defined(_DEBUG) || defined(DEBUG_OPTIONS)
 	{ "Debug Options", PAUSE_TYPE_SUBMENU, 2u, NULL, MENU_QUIT_NONE, &DebugOptionsHeader },
 #endif

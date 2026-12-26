@@ -1410,6 +1410,12 @@ int find_lamp_streak(int LampId)
 {
 	int count;
 
+	extern int gDrawingMirror;
+
+	// streaks are only tracked for the main view
+	if (gDrawingMirror)
+		return -1;
+
 	for (count = 0; count < MAX_LAMP_STREAKS; count++)
 	{
 		if (Known_Lamps[count].id == LampId)
@@ -2208,6 +2214,12 @@ void ShowLight(VECTOR *v1, CVECTOR *col, short size, TEXTURE_DETAILS *texture)
 	current->primptr += sizeof(POLY_FT4);
 
 	if (CameraCnt <= 4 || NumPlayers > 1)	// [A] don't draw trails in multiplayer
+		return;
+
+	// trails join up with last frame's screen position, so mirror lights must not record one
+	extern int gDrawingMirror;
+
+	if (gDrawingMirror)
 		return;
 
 	if (z < 10000)

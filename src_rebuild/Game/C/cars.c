@@ -1519,6 +1519,12 @@ void DrawCar(CAR_DATA* cp, int view)
 
 	num_cars_drawn++;
 
+	extern int gDrawingMirror;
+	extern unsigned int gCarsDrawnInMainView;
+
+	if (!gDrawingMirror)
+		gCarsDrawnInMainView |= 1u << cp->id;
+
 	MulMatrix0(&inv_camera_matrix, &cp->hd.drawCarMat, &workmatrix);
 
 	// [A] there was mini cars cheat

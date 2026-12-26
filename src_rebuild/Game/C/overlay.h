@@ -26,6 +26,8 @@ extern PERCENTAGE_BAR FelonyBar;
 extern PERCENTAGE_BAR ProxyBar;
 
 extern int gDoOverlays;
+extern int gDoRearViewMirror;
+extern int gOverlayXPos;
 extern int gWidescreenOverlayAlign;
 
 extern int gOverlayXPos;

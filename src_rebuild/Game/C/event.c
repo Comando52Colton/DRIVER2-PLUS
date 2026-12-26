@@ -3566,7 +3566,9 @@ void DrawEvents(int camera)
 		add_haze(eventHaze, eventHaze, 7);
 	}
 
-	if (camera == 0 && (CurrentPlayerView == NumPlayers - 1) && es_mobile[0] != -1)
+	extern int gDrawingMirror;
+
+	if (camera == 0 && (CurrentPlayerView == NumPlayers - 1) && es_mobile[0] != -1 && !gDrawingMirror)
 	{
 		if (nearestTrain == NULL)
 		{
