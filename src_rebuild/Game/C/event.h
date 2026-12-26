@@ -62,4 +62,7 @@ extern int DetonatorTimer(); // 0x0004B5FC
 extern void MultiCarEvent(MS_TARGET *target); // 0x0004BAB0
 
 
+extern void PrepareMirrorEvents(void);
+extern void RestoreMirrorEvents(void);
+
 #endif

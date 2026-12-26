@@ -1720,6 +1720,38 @@ void ResetEventCamera(void)
 }
 
 // [D] [T]
+// Boats only draw their deck while flag 0x1 is set, and it stays cleared once
+// the main view loses sight of one. The mirror sets it for its own pass, then
+// puts it back so the main view behaves as if the mirror wasn't there.
+static EVENT* mirrorBoats[8];
+static int mirrorBoatFlag[8];
+static int numMirrorBoats = 0;
+
+void PrepareMirrorEvents(void)
+{
+	numMirrorBoats = 0;
+
+	for (EVENT* ev = firstEvent; ev != NULL && numMirrorBoats < 8; ev = ev->next)
+	{
+		// 0x800 = boat, 0x20 = one that shouldn't use the boat camera
+		if ((ev->flags & 0x800) && !(ev->flags & 0x20))
+		{
+			mirrorBoats[numMirrorBoats] = ev;
+			mirrorBoatFlag[numMirrorBoats++] = ev->flags & 0x1;
+			ev->flags |= 0x1;
+		}
+	}
+}
+
+void RestoreMirrorEvents(void)
+{
+	while (numMirrorBoats > 0)
+	{
+		numMirrorBoats--;
+		mirrorBoats[numMirrorBoats]->flags = (mirrorBoats[numMirrorBoats]->flags & ~0x1) | mirrorBoatFlag[numMirrorBoats];
+	}
+}
+
 void SetCamera(EVENT* ev)
 {
 	int iPivot;

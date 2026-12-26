@@ -1812,6 +1812,7 @@ static void DrawRearViewMirror(void)
 	const int carId = player[0].playerCarId;
 
 	if (!gDoRearViewMirror || NumPlayers != 1 || NoPlayerControl || gShowMap ||
+		gInGameCutsceneActive || gInGameCutsceneDelay || events.cameraEvent != NULL ||
 		FadingScreen || carId < 0)
 		return;
 
@@ -1827,6 +1828,7 @@ static void DrawRearViewMirror(void)
 	const int oldDrawnValue = ObjectDrawnValue;
 	const int oldPause = pauseflag;
 	const int oldInterp = gInterpPass;
+	const int oldEventDraw = events.draw;
 
 	// don't advance smoke, animations etc a second time
 	pauseflag = 1;
@@ -1834,8 +1836,8 @@ static void DrawRearViewMirror(void)
 	gDrawingMirror = 1;
 	gMirrorAnimateCars = !oldPause && !oldInterp;
 
-	// must differ from the main view so cached object matrices are rebuilt
-	ObjectDrawnValue = FrameCnt + 4096;
+	// only the low 12 bits count: the main view uses +0 and +2048, so stay clear of both
+	ObjectDrawnValue = FrameCnt + (oldInterp ? 3072 : 1024);
 
 	camera_position.vx = cp->hd.where.t[0];
 	camera_position.vy = -cp->hd.where.t[1] - cameraHeight;
@@ -1857,6 +1859,7 @@ static void DrawRearViewMirror(void)
 	setupYet = 0;
 	SetupDrawMapPSX();
 
+	PrepareMirrorEvents();
 	DrawEvents(1);
 
 	Set_Inv_CameraMatrix();
@@ -1865,6 +1868,8 @@ static void DrawRearViewMirror(void)
 	SetupDrawMapPSX();
 
 	DrawEvents(0);
+
+	RestoreMirrorEvents();
 
 	if (Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue))
 		DrawSkyDome();
@@ -1913,7 +1918,7 @@ static void DrawRearViewMirror(void)
 		TILE* tile = (TILE*)current->primptr;
 
 		setTile(tile);
-		setRGB0(tile, 0, 0, 0);
+		setRGB0(tile, 80, 80, 80);
 		setXY0(tile, border[i].x, border[i].y);
 		setWH(tile, border[i].w, border[i].h);
 
@@ -1942,6 +1947,7 @@ static void DrawRearViewMirror(void)
 	ObjectDrawnValue = oldDrawnValue;
 	pauseflag = oldPause;
 	gInterpPass = oldInterp;
+	events.draw = oldEventDraw;
 	gDrawingMirror = 0;
 
 	SetGeomOffset(320 / 2, SCREEN_H / 2);
