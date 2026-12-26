@@ -1710,27 +1710,31 @@ static void Interp_HalfMatrix(MATRIX* out, const MATRIX* a, const MATRIX* b)
 	}
 }
 
+// the view switched outright, such as looking back
+static int Interp_IsCameraCut(const INTERP_CAMERA* a, const INTERP_CAMERA* b)
+{
+	return Interp_IsJump(b->position.vx - a->position.vx, b->position.vy - a->position.vy, b->position.vz - a->position.vz) ||
+		ABS(DIFF_ANGLES(a->angle.vy, b->angle.vy)) >= 512;
+}
+
 // move the drawable state half way back towards the previous tick
 static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
 {
 	const INTERP_CAMERA* ca = &a->camera;
 	const INTERP_CAMERA* cb = &b->camera;
 
-	if (!Interp_IsJump(cb->position.vx - ca->position.vx, cb->position.vy - ca->position.vy, cb->position.vz - ca->position.vz) &&
-		ABS(DIFF_ANGLES(ca->angle.vy, cb->angle.vy)) < 512)
-	{
-		camera_position.vx = (ca->position.vx + cb->position.vx) / 2;
-		camera_position.vy = (ca->position.vy + cb->position.vy) / 2;
-		camera_position.vz = (ca->position.vz + cb->position.vz) / 2;
+	camera_position.vx = (ca->position.vx + cb->position.vx) / 2;
+	camera_position.vy = (ca->position.vy + cb->position.vy) / 2;
+	camera_position.vz = (ca->position.vz + cb->position.vz) / 2;
 
-		camera_angle.vx = Interp_HalfAngle(ca->angle.vx, cb->angle.vx);
-		camera_angle.vy = Interp_HalfAngle(ca->angle.vy, cb->angle.vy);
-		camera_angle.vz = Interp_HalfAngle(ca->angle.vz, cb->angle.vz);
+	camera_angle.vx = Interp_HalfAngle(ca->angle.vx, cb->angle.vx);
+	camera_angle.vy = Interp_HalfAngle(ca->angle.vy, cb->angle.vy);
+	camera_angle.vz = Interp_HalfAngle(ca->angle.vz, cb->angle.vz);
 
-		Interp_HalfMatrix(&camera_matrix, &ca->view, &cb->view);
-		Interp_HalfMatrix(&inv_camera_matrix, &ca->inverse, &cb->inverse);
-		Interp_HalfMatrix(&face_camera, &ca->face, &cb->face);
-	}
+	Interp_HalfMatrix(&camera_matrix, &ca->view, &cb->view);
+	Interp_HalfMatrix(&inv_camera_matrix, &ca->inverse, &cb->inverse);
+	Interp_HalfMatrix(&face_camera, &ca->face, &cb->face);
+
 
 	for (int i = 0; i < MAX_CARS; i++)
 	{
@@ -1973,7 +1977,14 @@ static void Interp_DrawMidFrame(void)
 	Interp_Capture(&interpCurr);
 	Interp_CaptureEvents();
 
-	if (interpPrev.frame == FrameCnt - 1)
+	if (interpPrev.frame == FrameCnt - 1 && Interp_IsCameraCut(&interpPrev.camera, &interpCurr.camera))
+	{
+		// nothing to blend across a cut: a half way frame would show the new view
+		// with the cars still behind. Hold the old image and keep the timing.
+		while (VSync(-1) - gTickVBlank < 1)
+			SDL_Delay(1);
+	}
+	else if (interpPrev.frame == FrameCnt - 1)
 	{
 		Interp_Apply(&interpPrev, &interpCurr);
 		Interp_ApplyEvents();
