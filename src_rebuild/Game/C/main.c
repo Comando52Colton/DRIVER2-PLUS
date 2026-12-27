@@ -158,6 +158,7 @@ int FrAng = 0;
 int wetness = 0;
 
 extern SPEECH_QUEUE gSpeechQueue;
+extern int gSpecLoadedModel;
 
 // [D] [T]
 void InitModelNames(void)
@@ -624,7 +625,8 @@ void State_GameInit(void* param)
 	InitMap();
 	InitSpecSpool();
 
-	if (NewLevel == 0 && allowSpecSpooling == 1)
+	if (NewLevel == 0 && residentCarModels[SPECIAL_CAR_SLOT] >= 8 &&
+		(allowSpecSpooling == 1 || gSpecLoadedModel != residentCarModels[SPECIAL_CAR_SLOT]))
 	{
 		QuickSpoolSpecial();
 	}

@@ -43,6 +43,8 @@ void LoadCustomCarCosmetics(CAR_COSMETICS* dest, int modelNumber)
 }
 #endif
 
+int gSpecLoadedModel = -1;
+
 // [D] [T]
 void ProcessCosmeticsLump(char *lump_ptr, int lump_size)
 {
@@ -137,6 +139,7 @@ void SetupSpecCosmetics(char *loadbuffer)
 {
 	int model;
 	model = residentCarModels[SPECIAL_CAR_SLOT];
+	gSpecLoadedModel = model;
 
 #if ENABLE_GAME_FIXES
 	// [A] always use cached cosmetics

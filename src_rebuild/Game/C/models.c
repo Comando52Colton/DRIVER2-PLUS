@@ -9,6 +9,8 @@
 extern int gContentOverride;
 #endif
 
+extern int gSpecLoadedModel;
+
 MODEL dummyModel = { 0 };
 
 char* modelname_buffer = NULL;
@@ -299,6 +301,9 @@ int ProcessCarModelLump(char *lump_ptr, int lump_size)
 			else if (model_number > 4)
 				model_number = 4;
 		}
+
+		if (i == SPECIAL_CAR_SLOT)
+			gSpecLoadedModel = model_number;
 
 		if (model_number != -1)
 		{
