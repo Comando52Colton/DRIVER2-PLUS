@@ -27,6 +27,18 @@ extern PERCENTAGE_BAR ProxyBar;
 
 extern int gDoOverlays;
 extern int gDoRearViewMirror;
+
+// [A]
+enum SpeedometerMode
+{
+	SPEEDO_OFF = 0,
+	SPEEDO_MPH,
+	SPEEDO_KPH,
+
+	SPEEDO_MODES
+};
+
+extern int gSpeedometerMode;
 extern int gOverlayXPos;
 extern int gWidescreenOverlayAlign;
 

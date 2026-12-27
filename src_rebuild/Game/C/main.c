@@ -2016,6 +2016,15 @@ static void Interp_DrawMidFrame(void)
 		Interp_Restore(&interpCurr);
 		Interp_RestoreEvents();
 
+		// the director menu is added during the game step, so the frame above
+		// used it up. Add it again for the real frame.
+		if (NoPlayerControl && AttractMode == 0)
+		{
+			gInterpPass = 1;	// don't advance its flashing twice
+			ShowReplayOptions();
+			gInterpPass = 0;
+		}
+
 		// show the real frame one vblank later
 		while (VSync(-1) - gTickVBlank < 1)
 			SDL_Delay(1);
@@ -2609,7 +2618,9 @@ void UpdatePlayerInformation(void)
 			if (gInvincibleCar != 0)
 			{
 				cp->totalDamage = 0;
-				//ClearMem((char*)cp->ap.damage, sizeof(cp->ap.damage)); // [A] Allow for cosmetic damage when Invincibility is on
+				
+				if (gInvincibleCar == INVINCIBLE_ON)
+					ClearMem((char*)cp->ap.damage, sizeof(cp->ap.damage));
 			}
 
 			wheelsInWater = 0;

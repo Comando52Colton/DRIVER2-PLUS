@@ -799,6 +799,8 @@ void DeleteAllCameras(void)
 }
 
 
+extern int gInterpPass;
+
 // [D] [T]
 void ShowIcons(unsigned char* menu, int selected, int x_offset)
 {
@@ -885,7 +887,9 @@ void ShowIcons(unsigned char* menu, int selected, int x_offset)
 				else
 				{
 					icon->r0 = icon->g0 = icon->b0 = ramp * 28 + 30;
-					FlashCnt++;
+
+					if (!gInterpPass)
+						FlashCnt++;
 				}
 			}
 			else

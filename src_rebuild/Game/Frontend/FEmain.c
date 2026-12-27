@@ -299,7 +299,7 @@ struct PSXSCREEN
 	u_char index;
 	u_char numButtons;
 	u_char userFunctionNum;
-	PSXBUTTON buttons[8];
+	PSXBUTTON buttons[10];	// [A] retail uses up to 8
 };
 
 // #define USE_EMBEDDED_FRONTEND_SCREENS
@@ -318,7 +318,7 @@ enum FEButtonAction
 #ifdef USE_EMBEDDED_FRONTEND_SCREENS
 #include "FEscreens.inc"
 #else
-PSXSCREEN PsxScreens[42];
+PSXSCREEN PsxScreens[45];
 #endif
 
 #define FE_OTSIZE 16
@@ -381,6 +381,8 @@ int DemoScreen(int bSetup);
 int MiniCarsOnOffScreen(int bSetup);
 int VegasAreaScreen(int bSetup);
 int MirrorOnOffScreen(int bSetup);
+int InterpolationOnOffScreen(int bSetup);
+int SpeedometerScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -408,7 +410,9 @@ screenFunc fpUserFunctions[] = {
 	DemoScreen,
 	MiniCarsOnOffScreen,
 	VegasAreaScreen,	// [A] userFunctionNum 25
-	MirrorOnOffScreen	// [A] userFunctionNum 26
+	MirrorOnOffScreen,	// [A] userFunctionNum 26
+	InterpolationOnOffScreen,	// [A] userFunctionNum 27
+	SpeedometerScreen	// [A] userFunctionNum 28
 };
 
 char* gfxNames[4] = {
@@ -735,48 +739,167 @@ static void SetupCopsRobbersButtons(PSXSCREEN* pScr)
 	pScr->numButtons = 4;
 }
 
-// [A] adds a Rear View Mirror button above Secret on the Options > Gameplay screen
-static void SetupMirrorButton(PSXSCREEN* pScr)
+#ifndef PSX
+// [A] adds a Display button below Gameplay on the Options screen
+static void SetupDisplayButton()
 {
-	const int at = 4;			// Controller is above, Secret moves down
-	const int newId = at + 1;	// button ids are 1-based
+	const int gameplay = FE_MAKEVAR(BTN_NEXT_SCREEN, 15);
+	const int display = FE_MAKEVAR(BTN_NEXT_SCREEN, 42);
 
-	if (pScr->userFunctionNum != 18 || pScr->numButtons != 5)
-		return;
-
-	const int spacing = pScr->buttons[at].y - pScr->buttons[at - 1].y;
-	const int spacingS = pScr->buttons[at].s_y - pScr->buttons[at - 1].s_y;
-
-	for (int i = 0; i < pScr->numButtons; i++)
+	for (int s = 0; s < 40; s++)
 	{
-		PSXBUTTON& b = pScr->buttons[i];
+		PSXSCREEN* pScr = &PsxScreens[s];
+		const int num = pScr->numButtons;
+		int at = -1;
 
-		if (b.u >= newId) b.u++;
-		if (b.d >= newId) b.d++;
-		if (b.l >= newId) b.l++;
-		if (b.r >= newId) b.r++;
+		if (num < 2 || num > 9)
+			continue;
+
+		for (int i = 0; i < num; i++)
+		{
+			if (pScr->buttons[i].action == display)
+				return;		// already added
+
+			if (pScr->buttons[i].action == gameplay)
+				at = i + 1;
+		}
+
+		if (at == -1)
+			continue;
+
+		const int prevId = at;			// button ids are 1-based
+		const int newId = at + 1;
+		const int a = at >= 2 ? at - 2 : 0;
+		const int spacing = pScr->buttons[a + 1].y - pScr->buttons[a].y;
+		const int spacingS = pScr->buttons[a + 1].s_y - pScr->buttons[a].s_y;
+
+		for (int i = 0; i < num; i++)
+		{
+			PSXBUTTON& b = pScr->buttons[i];
+
+			if (b.u >= newId) b.u++;
+			if (b.d >= newId) b.d++;
+			if (b.l >= newId) b.l++;
+			if (b.r >= newId) b.r++;
+		}
+
+		// move the buttons below down by one
+		for (int i = num; i > at; i--)
+		{
+			pScr->buttons[i] = pScr->buttons[i - 1];
+			pScr->buttons[i].y += spacing;
+			pScr->buttons[i].s_y += spacingS;
+		}
+
+		PSXBUTTON& btn = pScr->buttons[at];
+
+		btn = pScr->buttons[at - 1];
+		btn.y += spacing;
+		btn.s_y += spacingS;
+		btn.u = prevId;
+		btn.action = display;
+		btn.var = -1;
+		strcpy(btn.Name, G_LTXT(GTXT_Display));
+
+		if (btn.l == prevId) btn.l = newId;
+		if (btn.r == prevId) btn.r = newId;
+
+		// whatever was above-linked to Gameplay is now linked to Display
+		for (int i = 0; i <= num; i++)
+		{
+			if (i != at && pScr->buttons[i].u == prevId)
+				pScr->buttons[i].u = newId;
+		}
+
+		pScr->buttons[at - 1].d = newId;
+		pScr->numButtons++;
+		return;
 	}
 
-	pScr->buttons[at + 1] = pScr->buttons[at];
-	pScr->buttons[at + 1].y += spacing;
-	pScr->buttons[at + 1].s_y += spacingS;
-	pScr->buttons[at + 1].u = newId;
-
-	PSXBUTTON& btn = pScr->buttons[at];
-
-	btn = pScr->buttons[at - 1];
-	btn.y += spacing;
-	btn.s_y += spacingS;
-	btn.u = at;
-	btn.d = newId + 1;
-	btn.l = btn.r = newId;
-	btn.action = FE_MAKEVAR(BTN_NEXT_SCREEN, 41);
-	btn.var = -1;
-	strcpy(btn.Name, "Rear View Mirror");
-
-	pScr->buttons[at - 1].d = newId;
-	pScr->numButtons++;
+	printWarning("Unable to add the Display button to the frontend\n");
 }
+
+// [A] makes a vertical list screen, using the button positions of the Gameplay screen
+static void SetupListScreen(PSXSCREEN* pScr, int count)
+{
+	*pScr = PsxScreens[31];
+	pScr->userFunctionNum = 0;
+	pScr->numButtons = count;
+
+	for (int i = 0; i < count; i++)
+	{
+		PSXBUTTON& btn = pScr->buttons[i];
+		const PSXBUTTON& pos = PsxScreens[15].buttons[i];
+
+		btn = PsxScreens[31].buttons[0];
+		btn.x = pos.x;
+		btn.y = pos.y;
+		btn.w = pos.w;
+		btn.h = pos.h;
+		btn.s_x = pos.s_x;
+		btn.s_y = pos.s_y;
+		btn.l = btn.r = 0;
+		btn.u = i == 0 ? count : i;
+		btn.d = i == count - 1 ? 1 : i + 2;
+	}
+}
+
+static void SetListButton(PSXSCREEN* pScr, int index, int action, int var, const char* name)
+{
+	PSXBUTTON& btn = pScr->buttons[index];
+
+	btn.action = action;
+	btn.var = var;
+	strcpy(btn.Name, name);
+}
+
+// [A] turns the retail Invincibility on/off screen into Off / Cosmetic / On
+static void SetupInvincibilityScreen()
+{
+	for (int s = 0; s < 40; s++)
+	{
+		PSXSCREEN* pScr = &PsxScreens[s];
+
+		if (pScr->userFunctionNum != 17 || pScr->numButtons != 2)
+			continue;
+
+		const int back = pScr->buttons[0].action;
+
+		SetupListScreen(pScr, 3);
+		pScr->userFunctionNum = 17;	// InvincibleOnOffScreen
+		SetListButton(pScr, 0, back, FE_MAKEVAR(10, INVINCIBLE_OFF), G_LTXT(GTXT_SpeedoOff));
+		SetListButton(pScr, 1, back, FE_MAKEVAR(10, INVINCIBLE_COSMETIC), G_LTXT(GTXT_Cosmetic));
+		SetListButton(pScr, 2, back, FE_MAKEVAR(10, INVINCIBLE_ON), G_LTXT(GTXT_On));
+		return;
+	}
+}
+
+// [A] Display screen and the screens behind its buttons
+static void SetupDisplayScreens()
+{
+	// frame interpolation on/off
+	PsxScreens[43] = PsxScreens[31];
+	PsxScreens[43].userFunctionNum = 27;	// InterpolationOnOffScreen
+	PsxScreens[43].buttons[0].var = FE_MAKEVAR(17, 1);
+	PsxScreens[43].buttons[1].var = FE_MAKEVAR(17, 0);
+
+	SetupListScreen(&PsxScreens[42], 3);
+	SetListButton(&PsxScreens[42], 0, FE_MAKEVAR(BTN_NEXT_SCREEN, 43), -1, G_LTXT(GTXT_FrameInterpolation));
+	SetListButton(&PsxScreens[42], 1, FE_MAKEVAR(BTN_NEXT_SCREEN, 41), -1, G_LTXT(GTXT_RearViewMirror));
+	SetListButton(&PsxScreens[42], 2, FE_MAKEVAR(BTN_NEXT_SCREEN, 44), -1, G_LTXT(GTXT_Speedometer));
+
+	// speedometer: Off / mph / kph
+	const int back = PsxScreens[31].buttons[0].action;
+
+	SetupListScreen(&PsxScreens[44], 3);
+	PsxScreens[44].userFunctionNum = 28;	// SpeedometerScreen
+	SetListButton(&PsxScreens[44], 0, back, FE_MAKEVAR(18, SPEEDO_OFF), G_LTXT(GTXT_SpeedoOff));
+	SetListButton(&PsxScreens[44], 1, back, FE_MAKEVAR(18, SPEEDO_MPH), G_LTXT(GTXT_Mph));
+	SetListButton(&PsxScreens[44], 2, back, FE_MAKEVAR(18, SPEEDO_KPH), G_LTXT(GTXT_Kph));
+
+	SetupDisplayButton();
+}
+#endif
 
 // [A] adds a Carnage button below Survival on the retail screens, and removes it for two players
 static void SetupCarnageButton(PSXSCREEN* pScr)
@@ -1144,7 +1267,10 @@ void SetVariable(int var)
 			break;
 		case 10:
 			gInvincibleCar = value;
-			ActiveCheats.cheat3 = value;
+			ActiveCheats.cheat3 = value != INVINCIBLE_OFF;
+
+			if (value != INVINCIBLE_OFF)
+				gCheatInvincibility = value;
 			break;
 		case 11:
 			gPlayerImmune = value;
@@ -1173,6 +1299,17 @@ void SetVariable(int var)
 		case 16: // [A]
 			gDoRearViewMirror = value;
 			break;
+		case 18: // [A]
+			gSpeedometerMode = value;
+			break;
+#ifndef PSX
+		case 17: // [A]
+		{
+			extern int gFrameInterpolation;
+			gFrameInterpolation = value;
+			break;
+		}
+#endif
 	}
 }
 
@@ -1718,12 +1855,14 @@ void LoadFrontendScreens(int full)
 		}
 #endif // PSX
 
-		// [A] rear view mirror button and its on/off screen
+		// [A] rear view mirror on/off screen
 		PsxScreens[41] = PsxScreens[31];
 		PsxScreens[41].userFunctionNum = 26;		// MirrorOnOffScreen
 		PsxScreens[41].buttons[0].var = FE_MAKEVAR(16, 1);
 		PsxScreens[41].buttons[1].var = FE_MAKEVAR(16, 0);
-		SetupMirrorButton(&PsxScreens[15]);
+#ifndef PSX
+		SetupDisplayScreens();
+#endif
 
 #if ENABLE_BONUS_CONTENT
 		 // make mini cars cheat screen
@@ -1731,6 +1870,9 @@ void LoadFrontendScreens(int full)
 		PsxScreens[40].userFunctionNum = 24;		// MiniCarsOnOffScreen
 		PsxScreens[40].buttons[0].var = FE_MAKEVAR(15, 1);
 		PsxScreens[40].buttons[1].var = FE_MAKEVAR(15, 0);
+#endif
+#ifndef PSX
+		SetupInvincibilityScreen();
 #endif
 	}
 #endif
@@ -4214,10 +4356,8 @@ int InvincibleOnOffScreen(int bSetup)
 {
 	if (bSetup)
 	{
-		if (gInvincibleCar == 0) 
-			pCurrButton = pCurrScreen->buttons + 1;
-		else 
-			pCurrButton = pCurrScreen->buttons;
+		// buttons are Off, Cosmetic, On
+		pCurrButton = pCurrScreen->buttons + gInvincibleCar;
 
 		return 1;
 	}
@@ -4233,6 +4373,31 @@ int MiniCarsOnOffScreen(int bSetup)
 		else
 			pCurrButton = pCurrScreen->buttons;
 
+		return 1;
+	}
+	return 0;
+}
+
+int InterpolationOnOffScreen(int bSetup)
+{
+#ifndef PSX
+	extern int gFrameInterpolation;
+
+	if (bSetup)
+	{
+		pCurrButton = pCurrScreen->buttons + (gFrameInterpolation ? 0 : 1);
+		return 1;
+	}
+#endif
+	return 0;
+}
+
+int SpeedometerScreen(int bSetup)
+{
+	if (bSetup)
+	{
+		// buttons are in the same order as SpeedometerMode
+		pCurrButton = pCurrScreen->buttons + gSpeedometerMode;
 		return 1;
 	}
 	return 0;

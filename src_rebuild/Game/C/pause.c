@@ -74,6 +74,7 @@ static int VisibleMenu;
 
 static char SfxVolumeText[8];
 static char MusicVolumeText[8];
+static char* SpeedometerText = NULL; // [A]
 
 static char ScoreTime[5][16];
 static char ScoreItems[5][16];
@@ -84,6 +85,8 @@ static char validchars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy
 void PauseMap(int direction);
 void SfxVolume(int direction);
 void MusicVolume(int direction);
+void Speedometer(int direction);
+void ToggleRearViewMirror(int direction);
 void SaveReplay(int direction);
 void SaveGame(int direction);
 void SkipCutscene(int direction);
@@ -102,6 +105,7 @@ enum MenuItemType
 	PAUSE_TYPE_DIRFUNC		= (1 << 2),		// function calling with direction (left/right)
 	PAUSE_TYPE_SFXVOLUME	= (1 << 3),
 	PAUSE_TYPE_MUSICVOLUME	= (1 << 4),
+	PAUSE_TYPE_VALUE		= (1 << 5),		// [A] shows its value next to the text
 	PAUSE_TYPE_SUBMENU		= (1 << 6),
 	PAUSE_TYPE_ENDITEMS		= (1 << 7),
 };
@@ -121,15 +125,10 @@ void SetDisplayPosition(int direction)
 	gDisplayPosition ^= 1;
 }
 
-void ToggleRearViewMirror(int direction)
-{
-	gDoRearViewMirror ^= 1;
-}
-
 void ToggleInvincibility(int direction)
 {
-	extern int gInvincibleCar;
-	gInvincibleCar ^= 1;
+	// left/right steps through Off / Cosmetic / On, cross steps forward
+	gInvincibleCar = (gInvincibleCar + (direction < 0 ? 2 : 1)) % 3;
 }
 
 void ToggleImmunity(int direction)
@@ -270,7 +269,7 @@ MENU_ITEM DebugOptionsItems[] =
 	{ "Back on Wheels",	PAUSE_TYPE_FUNC, 	2,	SetRightWayUp,		MENU_QUIT_NONE,		NULL},
 	{ "Time of Day", 	PAUSE_TYPE_SUBMENU, 2,  NULL,		  		MENU_QUIT_NONE,		&DebugTimeOfDayHeader },
 	{ "Fun Cheats", 	PAUSE_TYPE_SUBMENU, 2,  NULL,		  		MENU_QUIT_NONE,		&DebugJustForFunHeader },
-	{ "Invincibility", 	PAUSE_TYPE_FUNC, 	2,  ToggleInvincibility,MENU_QUIT_NONE,		NULL},
+	{ "Invincibility", 	PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2,  ToggleInvincibility,MENU_QUIT_NONE,		NULL},
 	{ "Immunity", 		PAUSE_TYPE_FUNC, 	2,  ToggleImmunity,		MENU_QUIT_NONE,		NULL},
 	{ "Puppy Dog Cops",	PAUSE_TYPE_FUNC,	2,  TogglePuppyDogCops,	MENU_QUIT_NONE,		NULL },
 	{ "Toggle Overlay",	PAUSE_TYPE_FUNC,	2,  ToggleOverlays,		MENU_QUIT_NONE,		NULL },
@@ -303,16 +302,32 @@ MENU_HEADER YesNoRestartHeader =
 MENU_HEADER YesNoQuitHeader =
 { G_LTXT_ID(GTXT_AreYouSure), { 0, 0, 0, 0 }, 0u, YesNoQuitItems };
 
+// [A]
+void ToggleRearViewMirror(int direction)
+{
+	gDoRearViewMirror ^= 1;
+}
+
+MENU_ITEM PauseOptionsItems[] =
+{
+	{ G_LTXT_ID(GTXT_SfxVolume), PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&SfxVolume, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_MusicVolume), PAUSE_TYPE_MUSICVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&MusicVolume, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_RearViewMirror), PAUSE_TYPE_FUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_Speedometer), PAUSE_TYPE_VALUE | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&Speedometer, MENU_QUIT_NONE, NULL },
+	{ NULL, PAUSE_TYPE_ENDITEMS, 0u, NULL, MENU_QUIT_NONE, NULL }
+};
+
+MENU_HEADER PauseOptionsHeader =
+{ G_LTXT_ID(GTXT_Options), { 0, 0, 0, 0 }, 0u, PauseOptionsItems };
+
 MENU_ITEM MainPauseItems[] =
 {
 	{ G_LTXT_ID(GTXT_Continue), 1u, 2u, NULL, MENU_QUIT_CONTINUE, NULL },
 	{ G_LTXT_ID(GTXT_ShowMap), PAUSE_TYPE_FUNC, 2u, (pauseFunc)&PauseMap, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_Restart), PAUSE_TYPE_SUBMENU, 2u, NULL, MENU_QUIT_NONE, &YesNoRestartHeader },
-	{ G_LTXT_ID(GTXT_SfxVolume), PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&SfxVolume, MENU_QUIT_NONE, NULL },
-	{ G_LTXT_ID(GTXT_MusicVolume), PAUSE_TYPE_MUSICVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&MusicVolume, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_Options), PAUSE_TYPE_SUBMENU, 2u, NULL, MENU_QUIT_NONE, &PauseOptionsHeader },
 	{ G_LTXT_ID(GTXT_FilmDirector), 1u, 2u, NULL, MENU_QUIT_DIRECTOR, NULL},
 	{ G_LTXT_ID(GTXT_QuickReplay),1u,2u,NULL,MENU_QUIT_QUICKREPLAY,NULL},
-	{ "Rear View Mirror", PAUSE_TYPE_FUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
 #if defined(_DEBUG) || defined(DEBUG_OPTIONS)
 	{ "Debug Options", PAUSE_TYPE_SUBMENU, 2u, NULL, MENU_QUIT_NONE, &DebugOptionsHeader },
 #endif
@@ -821,6 +836,17 @@ int MaxMenuStringLength(MENU_HEADER *pMenu)
 		if (pItems->Type & (PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_MUSICVOLUME)) 
 			temp = temp + StringWidth(" 100");
 
+		if (pItems->Type & PAUSE_TYPE_VALUE)	// [A] room for the longest value
+		{
+			const int ids[] = { GTXT_SpeedoOff, GTXT_Mph, GTXT_Kph, GTXT_Cosmetic, GTXT_On };
+			int longest = 0;
+
+			for (int i = 0; i < 5; i++)
+				longest = MAX(longest, StringWidth(G_LTXT(ids[i])));
+
+			temp += 10 + longest;
+		}
+
 		if (temp > max)
 			max = temp;
 
@@ -1117,6 +1143,23 @@ void DrawVisibleMenus(void)
 			else if (pItem->Type & PAUSE_TYPE_MUSICVOLUME)
 				OutputString(MusicVolumeText, 1, itemXpos + width + 10, ypos, menuWidth, r, 128, b);
 		}
+		else if (pItem->Type & PAUSE_TYPE_VALUE)	// [A]
+		{
+			char* value = SpeedometerText;
+
+			if (pItem->func != (pauseFunc)&Speedometer)	// invincibility
+			{
+				value = G_LTXT(gInvincibleCar == INVINCIBLE_ON ? GTXT_On :
+					gInvincibleCar == INVINCIBLE_COSMETIC ? GTXT_Cosmetic : GTXT_SpeedoOff);
+			}
+
+			width = StringWidth(GET_GAME_TXT(pItem->Text));
+
+			itemXpos = xpos + (menuWidth - width - 10 - StringWidth(value)) / 2;
+
+			OutputString(GET_GAME_TXT(pItem->Text), 1, itemXpos, ypos, menuWidth, r, 128, b);
+			OutputString(value, 1, itemXpos + width + 10, ypos, menuWidth, r, 128, b);
+		}
 		else
 		{
 			OutputString(GET_GAME_TXT(pItem->Text), pItem->Justify, xpos, ypos, menuWidth, r, 128, b);
@@ -1388,6 +1431,19 @@ void MusicVolume(int direction)
 	sprintf(MusicVolumeText, "%d", (10000 + gMusicVolume) / 100);
 
 	SetXMVolume(gMusicVolume);
+}
+
+// [A] cycles Off / mph / kph
+void Speedometer(int direction)
+{
+	gSpeedometerMode = (gSpeedometerMode + direction + SPEEDO_MODES) % SPEEDO_MODES;
+
+	if (gSpeedometerMode == SPEEDO_MPH)
+		SpeedometerText = G_LTXT(GTXT_Mph);
+	else if (gSpeedometerMode == SPEEDO_KPH)
+		SpeedometerText = G_LTXT(GTXT_Kph);
+	else
+		SpeedometerText = G_LTXT(GTXT_SpeedoOff);
 }
 
 // [D] [T]
@@ -1727,6 +1783,7 @@ void ShowPauseMenu(PAUSEMODE mode)
 
 	SfxVolume(0);
 	MusicVolume(0);
+	Speedometer(0);
 
 	StopPadVibration(0);
 	StopPadVibration(1);

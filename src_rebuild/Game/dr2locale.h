@@ -262,6 +262,18 @@ enum MissionStrId
 #define GTXT_CarnageDamage		107		// "Damage:"
 #define GTXT_Carnage			108		// "Carnage"
 
+// [A] pause menu options and speedometer (lines 110 to 115)
+#define GTXT_Options			109		// "Options"
+#define GTXT_RearViewMirror		110		// "Rear View Mirror"
+#define GTXT_Speedometer		111		// "Speedometer"
+#define GTXT_SpeedoOff			112		// "Off"
+#define GTXT_Mph				113		// "mph"
+#define GTXT_Kph				114		// "kph"
+#define GTXT_Display			115		// "Display"
+#define GTXT_FrameInterpolation	116		// "Frame Interpolation"
+#define GTXT_Cosmetic			117		// "Cosmetic"
+#define GTXT_On					118		// "On"
+
 #define MISSION_NAMES_START			MTXT_MRedRiver
 #define MISSION_NAMES_COUNT			(MTXT_EscapeRio - MISSION_NAMES_START + 1)
 

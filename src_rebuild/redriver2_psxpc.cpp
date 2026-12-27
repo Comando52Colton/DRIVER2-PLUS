@@ -588,6 +588,15 @@ int main(int argc, char** argv)
 		ini_sget(config, "game", "fastLoadingScreens", "%d", &gFastLoadingScreens);
 		ini_sget(config, "game", "languageId", "%d", &gUserLanguage);
 		ini_sget(config, "game", "overrideContent", "%d", &gContentOverride);
+
+		// [A] display defaults, a saved game config takes priority
+		extern int gDoRearViewMirror;
+		extern int gSpeedometerMode;
+		ini_sget(config, "game", "rearViewMirror", "%d", &gDoRearViewMirror);
+		ini_sget(config, "game", "speedometer", "%d", &gSpeedometerMode);
+
+		if (gSpeedometerMode < 0 || gSpeedometerMode > 2)
+			gSpeedometerMode = 0;
 		
 	
 		gCameraDefaultScrZ = MAX(MIN(newScrZ, 384), 128);

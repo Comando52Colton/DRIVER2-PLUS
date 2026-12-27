@@ -45,6 +45,7 @@ PERCENTAGE_BAR ProxyBar;
 
 int gDoOverlays = 1;
 int gDoRearViewMirror = 0;
+int gSpeedometerMode = SPEEDO_OFF; // [A]
 int gWidescreenOverlayAlign = 0; // [A] custom widescreen alignment by PSX hack
 
 #define PERCENTAGE_BAR_WIDTH 102
@@ -120,7 +121,7 @@ void InitOverlays(void)
 		PlayerDamageBar.active = 0;
 		Player2DamageBar.active = 0;
 	
-		gInvincibleCar = 1;
+		gInvincibleCar = INVINCIBLE_COSMETIC;
 	}
 }
 
@@ -695,6 +696,42 @@ void DrawDrivingGameOverlays(void)
 }
 
 
+// [A] Driver 1 PC speedometer. Flashes red while the player is speeding
+static void DrawSpeedometer(void)
+{
+	char string[16];
+	int carId, flash, speed;
+
+	carId = player[0].playerCarId;
+
+	// single player only, and not while on foot
+	if (gSpeedometerMode == SPEEDO_OFF || NumPlayers != 1 || carId < 0)
+		return;
+
+	flash = 0;
+
+	// only flash if speeding can actually raise felony
+	if (gPlayerSpeeding && FelonyBar.active && !gPlayerImmune)
+		flash = OverlayFlashValue * 16; // 0..128
+
+	SetTextColour(128, 128 - flash, 128 - flash);
+
+		// scaled so a game speed of 205 reads 87 mph (140 kph)
+		speed = car_data[carId].hd.speed;
+	
+		if (gSpeedometerMode == SPEEDO_KPH)
+		sprintf(string, "%d%s", speed * 28 / 41, G_LTXT(GTXT_Kph));
+	else
+		sprintf(string, "%d%s", speed * 87 / 205, G_LTXT(GTXT_Mph));
+
+	// right-aligned under the mini map, smaller than normal text so it fits on screen
+	gFontScale = 0.7f;
+	PrintStringRightAligned(string, gMapXOffset + MAP_SIZE_W, gMapYOffset + MAP_SIZE_H + 1);
+	gFontScale = 1.0f;
+
+	SetTextColour(128, 128, 64);
+}
+
 // [D] [T]
 void DisplayOverlays(void)
 {
@@ -741,13 +778,13 @@ void DisplayOverlays(void)
 		if (!gDoOverlays)
 			return;
 
-		if(!gInvincibleCar || ActiveCheats.cheat3)
+		if(!gInvincibleCar)
 		{
 			DrawPercentageBar(&PlayerDamageBar);
 			DrawPercentageBar(&Player2DamageBar);
 		}
 
-		if (!gPlayerImmune || ActiveCheats.cheat4)
+		if (!gPlayerImmune)
 		{
 			DrawPercentageBar(&FelonyBar);
 		}
@@ -756,6 +793,7 @@ void DisplayOverlays(void)
 
 		DrawDrivingGameOverlays();
 		DrawOverheadMap();
+		DrawSpeedometer();
 
 		// like Driver 1, the mirror replaces the cop indicators
 		if (CopsCanSeePlayer && !(gDoRearViewMirror && NumPlayers == 1))

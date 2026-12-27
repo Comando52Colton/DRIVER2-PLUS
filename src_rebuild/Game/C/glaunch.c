@@ -626,7 +626,7 @@ void State_LaunchGame(void* param)
 
 	gMissionCompletionState = PAUSEMODE_GAMEOVER;
 
-	gInvincibleCar = ActiveCheats.cheat3;
+	gInvincibleCar = ActiveCheats.cheat3 ? gCheatInvincibility : INVINCIBLE_OFF;
 	gPlayerImmune = ActiveCheats.cheat4;
 
 	quick_replay = 0;

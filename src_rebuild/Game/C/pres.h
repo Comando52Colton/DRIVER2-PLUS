@@ -10,6 +10,7 @@ struct OUT_FONTINFO
 };
 
 extern short fonttpage;
+extern float gFontScale; // [A]
 
 extern void InitButtonTextures(); // 0x00074E54
 

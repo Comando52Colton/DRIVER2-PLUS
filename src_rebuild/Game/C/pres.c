@@ -164,6 +164,9 @@ void GetHiresBakedQuad(int char_index, float* xpos, float* ypos, FONT_QUAD* q)
 	*xpos += b->xadvance * scale;
 }
 
+// [A] size of the hi-res font, 1.0 is normal. Set it back after use
+float gFontScale = 1.0f;
+
 int StrighWidthHires(char* string)
 {
 	u_char chr;
@@ -185,7 +188,7 @@ int StrighWidthHires(char* string)
 		fy = 0.0f;
 		FONT_QUAD q;
 		GetHiresBakedQuad(chr, &fx, &fy, &q);
-		width += fx;
+		width += fx * gFontScale;
 	}
 	return width;
 }
@@ -236,6 +239,13 @@ int PrintStringHires(char* string, int x, int y)
 		fy = y;
 		FONT_QUAD q;
 		GetHiresBakedQuad(chr, &fx, &fy, &q);
+
+		// [A] scale the glyph around the text position
+		q.x0 = width + (q.x0 - width) * gFontScale;
+		q.y0 = y + (q.y0 - y) * gFontScale;
+		q.x1 *= gFontScale;
+		q.y1 *= gFontScale;
+		fx = width + (fx - width) * gFontScale;
 
 		fontFT4 = (POLY_FT4*)current->primptr;
 

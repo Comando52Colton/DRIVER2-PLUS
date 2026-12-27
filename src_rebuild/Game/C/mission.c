@@ -104,6 +104,7 @@ GAMETYPE StoredGameType;
 
 int GameLevel = 0;
 int gInvincibleCar = 0;
+int gCheatInvincibility = INVINCIBLE_ON; // [A]
 int gPlayerImmune = 0;
 u_char NumPlayers = 1;
 char NewLevel = 1;

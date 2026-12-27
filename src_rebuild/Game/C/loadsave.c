@@ -61,12 +61,20 @@ struct CONFIG_SAVE_HEADER
 
 	u_int mirrorMagic;
 	int gDoRearViewMirror;
+
+	u_int speedoMagic;
+	int gSpeedometerMode;
+
+	u_int interpMagic;
+	int gFrameInterpolation;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
 #define EXTRA_TRAIL_MAGIC	0x4C525458
 #define CARNAGE_MAGIC		0x474E5243
 #define MIRROR_MAGIC		0x5252494D
+#define SPEEDO_MAGIC		0x4F445053
+#define INTERP_MAGIC		0x50544E49
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -496,6 +504,15 @@ int SaveConfigData(char* buffer)
 	header->mirrorMagic = MIRROR_MAGIC;
 	header->gDoRearViewMirror = gDoRearViewMirror;
 
+	header->speedoMagic = SPEEDO_MAGIC;
+	header->gSpeedometerMode = gSpeedometerMode;
+
+#ifndef PSX
+	extern int gFrameInterpolation;
+	header->interpMagic = INTERP_MAGIC;
+	header->gFrameInterpolation = gFrameInterpolation;
+#endif
+
 	return sizeof(CONFIG_SAVE_HEADER);
 }
 
@@ -539,6 +556,17 @@ int LoadConfigData(char* buffer)
 
 	if (header->mirrorMagic == MIRROR_MAGIC)
 		gDoRearViewMirror = header->gDoRearViewMirror;
+
+	if (header->speedoMagic == SPEEDO_MAGIC && (u_int)header->gSpeedometerMode < SPEEDO_MODES)
+		gSpeedometerMode = header->gSpeedometerMode;
+
+#ifndef PSX
+	extern int gFrameInterpolation;
+
+	// overrides config.ini once a choice has been saved
+	if (header->interpMagic == INTERP_MAGIC)
+		gFrameInterpolation = header->gFrameInterpolation != 0;
+#endif
 
 	return 1;
 }

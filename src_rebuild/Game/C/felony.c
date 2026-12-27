@@ -281,6 +281,9 @@ void AdjustFelony(FELONY_DATA *pFelonyData)
 
 short playerLastRoad = 0;
 
+// [A] set while the player is over the speed limit; used by the speedometer
+int gPlayerSpeeding = 0;
+
 // [D] [T]
 void CheckPlayerMiscFelonies(void)
 {
@@ -295,6 +298,8 @@ void CheckPlayerMiscFelonies(void)
 	DRIVER2_ROAD_INFO roadInfo;
 	DRIVER2_JUNCTION *jn;
 	CAR_DATA* cp;
+
+	gPlayerSpeeding = 0;
 
 	// Do not register felony if player does not have a car
 	if (MainPlayer.playerType == PLAYER_TYPE_PEDESTRIAN ||
@@ -420,7 +425,10 @@ void CheckPlayerMiscFelonies(void)
 		limit = (maxSpeed * 3) >> 1;
 
 	if (FIXEDH(cp->hd.wheel_speed) > limit)
+	{
+		gPlayerSpeeding = 1;
 		NoteFelony(&felonyData, 2, 4096);
+	}
 }
 
 // [D] [T]

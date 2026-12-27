@@ -5,6 +5,13 @@ extern char* MissionName[46];
 
 extern int GameLevel;
 extern int gInvincibleCar;
+
+// [A] values of gInvincibleCar
+#define INVINCIBLE_OFF		0
+#define INVINCIBLE_COSMETIC	1	// no damage, but the car still dents
+#define INVINCIBLE_ON		2	// no damage and no dents
+
+extern int gCheatInvincibility;	// mode picked in the main menu
 extern int gPlayerImmune;
 extern unsigned char NumPlayers;
 extern char NewLevel;
