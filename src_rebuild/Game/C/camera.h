@@ -1,6 +1,8 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
+extern int gHoodCamera;
+
 #define CAMERA_COLLIDER_CARID (MAX_CARS+1)
 
 #ifdef PSX

@@ -1,5 +1,6 @@
 #include "driver2.h"
 #include "pause.h"
+#include "camera.h"
 #include "system.h"
 #include "mission.h"
 #include "overlay.h"
@@ -308,12 +309,26 @@ void ToggleRearViewMirror(int direction)
 	gDoRearViewMirror ^= 1;
 }
 
+static char HoodCamText[24];
+
+static void UpdateHoodCamText(void)
+{
+	strcpy(HoodCamText, gHoodCamera ? "InCar View: Hood" : "InCar View: Bumper");
+}
+
+void ToggleHoodCamera(int direction)
+{
+	gHoodCamera ^= 1;
+	UpdateHoodCamText();
+}
+
 MENU_ITEM PauseOptionsItems[] =
 {
 	{ G_LTXT_ID(GTXT_SfxVolume), PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&SfxVolume, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_MusicVolume), PAUSE_TYPE_MUSICVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&MusicVolume, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_RearViewMirror), PAUSE_TYPE_FUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_Speedometer), PAUSE_TYPE_VALUE | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&Speedometer, MENU_QUIT_NONE, NULL },
+	{ HoodCamText, PAUSE_TYPE_FUNC, 2u, ToggleHoodCamera, MENU_QUIT_NONE, NULL },
 	{ NULL, PAUSE_TYPE_ENDITEMS, 0u, NULL, MENU_QUIT_NONE, NULL }
 };
 
@@ -896,6 +911,8 @@ void InitaliseMenu(PAUSEMODE mode)
 {
 	MENU_HEADER* pNewMenu;
 	int i;
+
+	UpdateHoodCamText();
 
 	for (i = 0; i < PAUSE_MENU_LEVELS; i++)
 	{

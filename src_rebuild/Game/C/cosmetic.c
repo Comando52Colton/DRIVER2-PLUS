@@ -9,6 +9,7 @@
 #include "camera.h"
 #include "director.h"
 #include "main.h"
+#include "players.h"
 
 char* CosmeticFiles[] = {
 	"LEVELS\\CHICAGO.LCF",
@@ -359,7 +360,8 @@ void AddCopCarLight(CAR_DATA *cp)
 
 	coplife = &cp->ap.coplife;
 
-	if (CameraCar == CAR_INDEX(cp) && cameraview == 2)
+	// [A] per view, so the other split-screen player still sees them
+	if (player[CurrentPlayerView].cameraView == 2 && player[CurrentPlayerView].cameraCarId == CAR_INDEX(cp))
 		return;
 
 	if (FastForward != 0) 

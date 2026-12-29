@@ -1,6 +1,8 @@
 #ifndef CARS_H
 #define CARS_H
 
+extern int IsHoodCamCar(int carId);
+
 
 #define CAR_INDEX(cp)  (int)(cp-car_data)
 

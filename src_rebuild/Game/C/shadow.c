@@ -188,6 +188,11 @@ void AddTyreTrack(int wheel, int tracksAndSmoke, int player_id, int continuous_t
 	{
 		GetSmokeDrift(&SmokeDrift);
 
+		// [A] tag this smoke with the car that made it
+		extern int gSmokeOwnerCar;
+		// hide front tire smoke only (wheels 0 and 2 are the front ones)
+		gSmokeOwnerCar = (MAX_TYRE_TRACK_WHEELS == 4 && !(wheel & 1)) ? player[player_id].playerCarId : -1;
+
 		if (trackSurface == 2) 
 		{
 			grass_vector.vx = 0;
@@ -202,6 +207,8 @@ void AddTyreTrack(int wheel, int tracksAndSmoke, int player_id, int continuous_t
 		{
 			Setup_Smoke(&SmokePosition, 50, 500, SMOKE_WHITE, 0, &SmokeDrift, 0);
 		}
+
+		gSmokeOwnerCar = -1;
 	}
 
 	// lay down tracks to buffer

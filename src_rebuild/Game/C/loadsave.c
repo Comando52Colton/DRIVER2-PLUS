@@ -1,6 +1,7 @@
 #include "driver2.h"
 #include "overlay.h"
 #include "loadsave.h"
+#include "camera.h"
 #include "replays.h"
 #include "system.h"
 #include "glaunch.h"
@@ -67,12 +68,17 @@ struct CONFIG_SAVE_HEADER
 
 	u_int interpMagic;
 	int gFrameInterpolation;
+
+	// [A] hood camera option
+	u_int hoodCamMagic;
+	int gHoodCamera;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
 #define EXTRA_TRAIL_MAGIC	0x4C525458
 #define CARNAGE_MAGIC		0x474E5243
 #define MIRROR_MAGIC		0x5252494D
+#define HOODCAM_MAGIC		0x444F4F48
 #define SPEEDO_MAGIC		0x4F445053
 #define INTERP_MAGIC		0x50544E49
 
@@ -507,6 +513,9 @@ int SaveConfigData(char* buffer)
 	header->speedoMagic = SPEEDO_MAGIC;
 	header->gSpeedometerMode = gSpeedometerMode;
 
+	header->hoodCamMagic = HOODCAM_MAGIC;
+	header->gHoodCamera = gHoodCamera;
+
 #ifndef PSX
 	extern int gFrameInterpolation;
 	header->interpMagic = INTERP_MAGIC;
@@ -559,6 +568,9 @@ int LoadConfigData(char* buffer)
 
 	if (header->speedoMagic == SPEEDO_MAGIC && (u_int)header->gSpeedometerMode < SPEEDO_MODES)
 		gSpeedometerMode = header->gSpeedometerMode;
+
+	if (header->hoodCamMagic == HOODCAM_MAGIC)
+		gHoodCamera = header->gHoodCamera != 0;
 
 #ifndef PSX
 	extern int gFrameInterpolation;

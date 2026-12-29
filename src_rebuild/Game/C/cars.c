@@ -1390,6 +1390,16 @@ void DrawCarObject(CAR_MODEL* car, MATRIX* matrix, VECTOR* pos, int palette, CAR
 	plotNewCarModel(car, palette);
 }
 
+// [A] is this the car the current view is looking from with the hood camera
+int IsHoodCamCar(int carId)
+{
+	extern int gDrawingMirror;
+
+	return gHoodCamera && !gDrawingMirror &&
+		player[CurrentPlayerView].cameraView == 2 &&
+		player[CurrentPlayerView].cameraCarId == carId;
+}
+
 // [D] [T] [A]
 void DrawCar(CAR_DATA* cp, int view)
 {
@@ -1410,7 +1420,11 @@ void DrawCar(CAR_DATA* cp, int view)
 	model = cp->ap.model;
 
 	// draw car lights in for InCar camera
-	if (player[view].cameraView == 2 && cp->id == player[view].cameraCarId)
+	extern int gDrawingMirror;
+	int ownCar = player[view].cameraView == 2 && cp->id == player[view].cameraCarId;
+	int hoodView = ownCar && gHoodCamera && !gDrawingMirror;
+
+	if (ownCar)
 	{
 		if (cp->ap.damage[0] < 500)
 			LeftLight = 2;
@@ -1426,18 +1440,18 @@ void DrawCar(CAR_DATA* cp, int view)
 		else
 			RightLight = 0;
 
-		if (gLightsOn == 0)
+		if (!hoodView && gLightsOn != 0 && !lightsOnDelay[cp->id])
+		{
+			col.r = 191;
+			col.g = 191;
+			col.b = 191;
+
+			PlacePoolForCar(cp, &col, 1, 1);
+		}
+
+		// [A] the hood camera needs the car itself drawn
+		if (!hoodView)
 			return;
-
-		if (lightsOnDelay[cp->id])
-			return;
-
-		col.r = 191;
-		col.g = 191;
-		col.b = 191;
-
-		PlacePoolForCar(cp, &col, 1, 1);
-		return;
 	}
 
 	pos.vx = cp->hd.where.t[0];
@@ -1506,7 +1520,7 @@ void DrawCar(CAR_DATA* cp, int view)
 		{
 			oboxLenSq = cp->hd.oBox.length[2];
 
-			if (dist.vz < oboxLenSq * oboxLenSq)
+			if (dist.vz < oboxLenSq * oboxLenSq && !hoodView)
 				return;
 		}
 	}
@@ -1602,7 +1616,8 @@ void DrawCar(CAR_DATA* cp, int view)
 			MulMatrix0(&inv_camera_matrix, &cp->hd.drawCarMat, &workmatrix);
 		}
 
-		DrawCarWheels(cp, &workmatrix, &pos, view);
+		if (!hoodView)
+			DrawCarWheels(cp, &workmatrix, &pos, view);
 	}
 	else
 	{

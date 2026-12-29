@@ -384,6 +384,10 @@ int gDoLeaves = 1;
 SMOKE* smoke_table;
 SMOKE smoke[MAX_SMOKE];
 
+// [A] car that made each smoke particle (tyre smoke only), -1 for everything else
+static int smokeOwnerCar[MAX_SMOKE];
+int gSmokeOwnerCar = -1;
+
 SVECTOR leaf_rotvec;
 LEAF leaf[MAX_LEAVES];
 
@@ -484,7 +488,7 @@ void PlacePoolForCar(CAR_DATA *cp, CVECTOR *col, int front, int in_car)
 			s1[10].vz = s1[8].vz;
 			s1[11].vz = s1[3].vz;
 
-			if (player[CurrentPlayerView].cameraView == 2 && cp == &car_data[player[CurrentPlayerView].playerCarId])
+			if (!gHoodCamera && player[CurrentPlayerView].cameraView == 2 && cp == &car_data[player[CurrentPlayerView].playerCarId])
 				LightSortCorrect = -320;
 			else
 				LightSortCorrect = -200;
@@ -2784,6 +2788,7 @@ void Setup_Smoke(VECTOR *ipos, int start_w, int end_w, int SmokeType, int WheelS
 		return;
 
 	mysmoke = &smoke[num];
+	smokeOwnerCar[num] = gSmokeOwnerCar;
 
 	if (SmokeType == SMOKE_FIRE) 
 	{
@@ -3120,6 +3125,13 @@ void DisplayDebris(DEBRIS *debris, char type)
 	}
 }
 
+static int IsHiddenSmoke(SMOKE* particle)
+{
+	int owner = smokeOwnerCar[particle - smoke];
+
+	return owner >= 0 && IsHoodCamCar(owner);
+}
+
 // [D] [T]
 void DisplaySmoke(SMOKE* smoke)
 {
@@ -3131,6 +3143,10 @@ void DisplaySmoke(SMOKE* smoke)
 	int smoke_z_offset;
 
 	smoke_z_offset = 0;
+
+	// [A] own tyre smoke pokes through the hood
+	if (IsHiddenSmoke(smoke))
+		return;
 
 	v.vx = smoke->position.vx - camera_position.vx;
 	v.vy = smoke->position.vy - camera_position.vy;

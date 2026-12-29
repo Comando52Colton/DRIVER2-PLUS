@@ -55,6 +55,14 @@ int TargetCar = 0;
 int CameraCar = 0;
 
 // [A] custom function - recalculates base camera position (separated from InitCamera)
+// [A] hood/trunk camera position, tune to taste
+#define HOOD_CAM_HEIGHT		0
+#define HOOD_CAM_FORWARD	35
+#define TRUNK_CAM_BACK		125
+#define HOOD_CAM_MAX_HEIGHT	80
+
+int gHoodCamera = 0;
+
 void CalcCameraBasePos(PLAYER* lp)
 {
 	CAR_COSMETICS* car_cos;
@@ -570,6 +578,72 @@ int PointAtTarget(VECTOR *pPosition, VECTOR *pTarget, SVECTOR *pAngleVec)
 }
 
 // [D] [T]
+// [A] per-vehicle overrides for big cars
+struct HOOD_CAM_OVERRIDE
+{
+	int level;		// GameLevel
+	int model;		// car model number
+	int height;
+	int forward;
+	int back;
+	int tilt;
+};
+
+static HOOD_CAM_OVERRIDE hoodCamOverrides[] =
+{
+	// level, model, height, forward, back, tilt
+
+	// Chicago
+	{0,0,0,50,105}, {0,1,1,25,155}, {0,2,0,35,130}, {0,3,0,25,125}, {0,4,2,180,350,20},
+	{0,8,-70,650,625}, {0,9,0,140,400}, {0,10,-45,450,620}, {0,11,0,75,-195}, {0,12,0,15,155},
+	// Havana
+	{1,0,0,70,85}, {1,1,0,75,100}, {1,2,1,75,125}, {1,3,0,70,110}, {1,4,0,45,-95},
+	{1,8,0,195,-115}, {1,9,-40,195,450}, {1,10,-80,700,680}, {1,11,-50,345,330}, {1,12,0,20,160},
+	// Las Vegas
+	{2,0,0,40,110}, {2,1,0,-5,145}, {2,2,0,25,115}, {2,3,0,30,105}, {2,4,0,45,-120},
+	{2,8,0,295,435}, {2,9,-70,155,445}, {2,10,-60,205,455}, {2,11,0,60,405}, {2,12,0,55,-110},
+	// Rio
+	{3,0,0,45,75}, {3,1,0,50,130}, {3,2,1,35,100}, {3,3,0,40,110}, {3,4,0,25,-105},
+	{3,8,-90,805,780}, {3,9,0,75,-90}, {3,10,-50,330,580}, {3,11,0,270,395}, {3,12,0,175,-155},
+
+	{ -1 }	// end of list
+};
+
+static void GetHoodCamOffsets(CAR_DATA *cp, int *height, int *forward, int *back, int *tilt)
+{
+	static int lastLevel = -1, lastModel = -1;
+	int model = residentCarModels[cp->ap.model];
+	int i;
+
+	*height = MIN(cp->ap.carCos->colBox.vy, HOOD_CAM_MAX_HEIGHT) + HOOD_CAM_HEIGHT;
+	*forward = HOOD_CAM_FORWARD;
+	*back = TRUNK_CAM_BACK;
+
+	// printed once per vehicle change, to help fill in the table
+	if (lastLevel != GameLevel || lastModel != model)
+	{
+		lastLevel = GameLevel;
+		lastModel = model;
+
+		printInfo("Hood cam: level %d model %d, half height %d, half length %d\n",
+			GameLevel, model, cp->ap.carCos->colBox.vy, cp->ap.carCos->colBox.vz);
+	}
+
+	*tilt = 0;
+
+	for (i = 0; hoodCamOverrides[i].level != -1; i++)
+	{
+		if (hoodCamOverrides[i].level == GameLevel && hoodCamOverrides[i].model == model)
+		{
+			if (hoodCamOverrides[i].height) *height += hoodCamOverrides[i].height;
+			if (hoodCamOverrides[i].forward) *forward = hoodCamOverrides[i].forward;
+			if (hoodCamOverrides[i].back) *back = hoodCamOverrides[i].back;
+			if (hoodCamOverrides[i].tilt) *tilt = hoodCamOverrides[i].tilt;
+			break;
+		}
+	}
+}
+
 void PlaceCameraInCar(PLAYER *lp, int BumperCam)
 {
 	VECTOR viewer_position;
@@ -600,9 +674,20 @@ void PlaceCameraInCar(PLAYER *lp, int BumperCam)
 
 		viewer_position.vy = -40;
 
+		// [A] hood camera: above the body. Model space forward is -Z
+		int height, forward, back, tilt;
+
+		GetHoodCamOffsets(cp, &height, &forward, &back, &tilt);
+
+		if (gHoodCamera)
+			viewer_position.vy = -height;
+
 		if (!((paddCamera & CAMERA_PAD_LOOK_BACK) == CAMERA_PAD_LOOK_BACK || (paddCamera & CAMERA_PAD_LOOK_BACK_DED)))
 		{
-			viewer_position.vz -= cp->ap.carCos->colBox.vz - 250;
+			if (gHoodCamera)
+				viewer_position.vz = -forward;
+			else
+				viewer_position.vz -= cp->ap.carCos->colBox.vz - 250;
 
 			// rotate vector on vehicle
 			SetRotMatrix(&cp->hd.drawCarMat);
@@ -610,6 +695,17 @@ void PlaceCameraInCar(PLAYER *lp, int BumperCam)
 
 			// rotate head
 			_RotMatrixY(&inv_camera_matrix, 2048 + (lp->headPos >> 16));
+
+			if (gHoodCamera && tilt)
+				_RotMatrixX(&inv_camera_matrix, tilt);
+		}
+		else if (gHoodCamera)
+		{
+			// [A] look back from the trunk
+			viewer_position.vz = back;
+
+			SetRotMatrix(&cp->hd.drawCarMat);
+			_MatrixRotate(&viewer_position);
 		}
 
 		MulMatrix0(&aspect, &inv_camera_matrix, &inv_camera_matrix);
