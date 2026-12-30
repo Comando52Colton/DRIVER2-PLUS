@@ -1088,6 +1088,10 @@ char SilenceThisCar(int car)
 {
 	if (gInGameCutsceneActive == 0)
 	{
+		// a "player" car with no controller is a parked car
+		if (car_data[car].controlType == CONTROL_TYPE_PLAYER && *car_data[car].ai.padid < 0 && gInGameChaseActive == 0)
+			return 1;
+
 		return car_data[car].controlType == CONTROL_TYPE_CUTSCENE && car_data[car].ai.c.ctrlState == CIV_AI_CTRL_EMPTY;
 	}
 

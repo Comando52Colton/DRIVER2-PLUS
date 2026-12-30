@@ -169,10 +169,10 @@ void RestoreCarPosition(SAVED_CAR_POS *data)
 		playerStart = PlayerStartInfo[numPlayersToCreate];
 
 		playerStart->type = 3;
-		//playerStart->controlType = CONTROL_TYPE_CUTSCENE; // Not Nessesary if the vehicle is already on fire.
+		//playerStart->controlType = CONTROL_TYPE_CUTSCENE; // Not nessesary if the vehicle is already on fire.
 
 		// switch to first player
-		if (gCurrentMissionNumber != 45)
+		if (gCurrentMissionNumber != 45) // But not on Jones to the Hosptial as the player doesn't get into the gun mans car
 			playerStart = PlayerStartInfo[0];
 
 		playerStart->type = 1;
@@ -194,7 +194,7 @@ void RestoreCarPosition(SAVED_CAR_POS *data)
 	{
 		playerStart = &stream->SourceType;
 
-		playerStart->controlType = CONTROL_TYPE_CUTSCENE;
+		//playerStart->controlType = CONTROL_TYPE_CUTSCENE; // Not nessesary if the vehicle is already on fire.
 
 		playerStart->type = 1;
 		playerStart->model = data->model;

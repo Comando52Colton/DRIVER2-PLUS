@@ -848,7 +848,7 @@ void InitTrain(EVENT* ev, int count, int type)
 
 		ev->rotation = 0;
 	}
-	if (type == 2)
+	else if (type == 2)
 	{
 		length = 1600;
 		height = 800;
@@ -2396,7 +2396,14 @@ void StepPathEvent(EVENT* ev)
 			// also preserve collision flag
 			dir = ev->flags & 0x600;
 			
-			InitTrain(ev, 0, GameLevel == 0 ? 0 : 1);
+			//InitTrain(ev, 0, GameLevel == 0 ? 0 : 1);
+
+			int trainType = 1;
+
+			if (GameLevel == 0)
+				trainType = (ev->data - ElTrainData >= 104) ? 2 : 0; // trains 6 and 7
+
+			InitTrain(ev, 0, trainType);
 
 			ev->flags |= dir;
 		}

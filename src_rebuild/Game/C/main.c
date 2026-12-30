@@ -998,9 +998,19 @@ void StepSim(void)
 		switch (cp->controlType)
 		{
 			case CONTROL_TYPE_PLAYER:
-				t0 = Pads[*cp->ai.padid].mapped;	// [A] padid might be wrong
-				t1 = Pads[*cp->ai.padid].mapanalog[2];
-				t2 = Pads[*cp->ai.padid].type & 4;
+				if (*cp->ai.padid >= 0)
+				{
+					t0 = Pads[*cp->ai.padid].mapped;
+					t1 = Pads[*cp->ai.padid].mapanalog[2];
+					t2 = Pads[*cp->ai.padid].type & 4;
+				}
+				else
+				{
+					// no controller for this car: just hold it still
+					t0 = CAR_PAD_HANDBRAKE;
+					t1 = 0;
+					t2 = 0;
+				}
 
 				// [A] handle REDRIVER2 dedicated car exit button
 				if(t0 & CAR_PAD_LEAVECAR_DED)
