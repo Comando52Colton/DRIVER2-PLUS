@@ -367,7 +367,7 @@ void CloseShutters(int speed, int width, int height)
 POLY_G4 fade_g4[2];
 POLY_GT4 fade_gt4[2];
 
-static int fadeVal = 0xFF;
+int fadeVal = 0xFF;
 static int bWantFade = 0;
 
 // [D] [T]

@@ -1836,8 +1836,7 @@ static void DrawRearViewMirror(void)
 
 	if (!gDoRearViewMirror || NumPlayers != 1 || NoPlayerControl || gShowMap ||
 		gInGameCutsceneActive || gInGameCutsceneDelay || events.cameraEvent != NULL ||
-		FadingScreen || carId < 0 ||
-		player[0].pPed != NULL)	// Tanner is getting in or out
+		carId < 0 || player[0].pPed != NULL)	// Tanner is getting in or out
 		return;
 
 	CAR_DATA* cp = &car_data[carId];
@@ -1909,6 +1908,38 @@ static void DrawRearViewMirror(void)
 
 	if (gLoadedMotionCapture != 0)
 		DrawAllPedestrians();
+
+	// fade with the main view: mission start (fadeVal) and falling out of the world
+	{
+		extern int fadeVal;
+		int fade = MIN(gDieWithFade << 4, 255);
+
+		if (bMissionTitleFade && !NoPlayerControl)
+			fade = MAX(fade, fadeVal);
+
+		if (fade > 0)
+		{
+			POLY_F4* poly = (POLY_F4*)current->primptr;
+
+			setPolyF4(poly);
+			setSemiTrans(poly, 1);
+			setRGB0(poly, fade, fade, fade);
+			setXYWH(poly, x, y, w, h);
+
+			addPrim(current->ot, poly);
+			current->primptr += sizeof(POLY_F4);
+
+			// drawn first: selects subtractive blending for the poly
+			POLY_FT3* null = (POLY_FT3*)current->primptr;
+
+			setPolyFT3(null);
+			setXY3(null, -1, -1, -1, -1, -1, -1);
+			null->tpage = 0x40;
+
+			addPrim(current->ot, null);
+			current->primptr += sizeof(POLY_FT3);
+		}
+	}
 
 	// clip to the mirror
 	DRAWENV env = current->draw;

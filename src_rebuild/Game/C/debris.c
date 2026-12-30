@@ -18,6 +18,11 @@
 #include "draw.h"
 #include "models.h"
 #include "players.h"
+
+#ifndef PSX
+#include "PsyX/PsyX_render.h"
+#include "../utils/targa.h"
+#endif
 #include "shadow.h"
 #include "cosmetic.h"
 #include "denting.h"
@@ -397,6 +402,46 @@ DEBRIS debris[MAX_DEBRIS];
 BIRD birds[MAX_BIRDS];
 int gNumBirds = 0;
 
+// [A] set when the level has no bird textures and the external ones are used
+static int gUseExtBirds = 0;
+
+#ifndef PSX
+static TextureID gExtBirdTextures[2] = { 0, 0 };
+static int gExtBirdWidth[2];
+static int gExtBirdHeight[2];
+
+// [A] loads SWBIRD1/2 from GFX\\HQ once, returns 1 if both are available
+static int LoadExtBirdTextures()
+{
+	char namebuffer[64];
+	u_char* data;
+	int width, height, bpp;
+	int i;
+
+	for (i = 0; i < 2; i++)
+	{
+		if (gExtBirdTextures[i])
+			continue;
+
+		sprintf(namebuffer, "%sGFX\\HQ\\SWBIRD%d.tga", gDataFolder, i + 1);
+		FS_FixPathSlashes(namebuffer);
+
+		if (LoadTGAImage(namebuffer, &data, width, height, bpp))
+		{
+			if (bpp == 32)
+			{
+				gExtBirdTextures[i] = GR_CreateRGBATexture(width, height, data);
+				gExtBirdWidth[i] = width;
+				gExtBirdHeight[i] = height;
+			}
+			free(data);
+		}
+	}
+
+	return gExtBirdTextures[0] && gExtBirdTextures[1];
+}
+#endif
+
 int StreakCount1 = 0;
 int main_cop_light_pos = 0;
 int NextDamagedLamp = 0;
@@ -764,7 +809,7 @@ void CreateBirds(VECTOR* pos, int count)
 	BIRD *bird;
 	int i;
 
-	if (bird_texture1.tpageid == 0 || bird_texture2.tpageid == 0)
+	if (!gUseExtBirds && (bird_texture1.tpageid == 0 || bird_texture2.tpageid == 0))
 	{
 		return;
 	}
@@ -894,6 +939,19 @@ void HandleBirds()
 
 		primptr->clut = clutid;
 		setPolyFT4(primptr);
+
+#ifndef PSX
+		const int frame = bird->step < 4 ? 1 : 0;	// 0 = SWBIRD1, 1 = SWBIRD2
+
+		if (gUseExtBirds)
+		{
+			setUVWH(primptr, 0, 0, gExtBirdWidth[frame] - 1, gExtBirdHeight[frame] - 1);
+			primptr->tpage = 0;			// blend mode: use the alpha channel
+			primptr->clut = 0;
+			setSemiTrans(primptr, 1);	// without this the background is drawn black
+		}
+#endif
+
 		primptr->r0 = bright;
 		primptr->g0 = bright;
 		primptr->b0 = bright;
@@ -909,9 +967,27 @@ void HandleBirds()
 
 		gte_stsxy(&primptr->x3);
 
-		addPrim(current->ot + (z >> 3), primptr);
-		
-		current->primptr += sizeof(POLY_FT4);
+#ifndef PSX
+		if (gUseExtBirds)
+		{
+			// primitives in the same OT slot are drawn in reverse order,
+			// so this is added as: reset, bird, set texture
+			DR_PSYX_TEX* tex = (DR_PSYX_TEX*)(primptr + 1);
+
+			SetPsyXTexture(&tex[0], 0, 0, 0);
+			addPrim(current->ot + (z >> 3), &tex[0]);
+			addPrim(current->ot + (z >> 3), primptr);
+			SetPsyXTexture(&tex[1], gExtBirdTextures[frame], gExtBirdWidth[frame], gExtBirdHeight[frame]);
+			addPrim(current->ot + (z >> 3), &tex[1]);
+
+			current->primptr += sizeof(POLY_FT4) + sizeof(DR_PSYX_TEX) * 2;
+		}
+		else
+#endif
+		{
+			addPrim(current->ot + (z >> 3), primptr);
+			current->primptr += sizeof(POLY_FT4);
+		}
 
 		if (pauseflag == 0)
 		{
@@ -974,6 +1050,13 @@ void InitDebrisNames(void)
 	GetTextureDetails("SPLASH", &sea_texture);
 	GetTextureDetails("SWBIRD1", &bird_texture1, 0);
 	GetTextureDetails("SWBIRD2", &bird_texture2, 0);
+
+	gUseExtBirds = 0;
+#ifndef PSX
+	// [A] Havana and Rio don't have the birds in the level file
+	if (bird_texture1.tpageid == 0 || bird_texture2.tpageid == 0)
+		gUseExtBirds = LoadExtBirdTextures();
+#endif
 	GetTextureDetails("LENSFLR", &lensflare_texture);
 	GetTextureDetails("SKYSUN", &sun_texture);
 	GetTextureDetails("SKYMOON", &moon_texture);
