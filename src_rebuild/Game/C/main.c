@@ -1662,6 +1662,7 @@ struct INTERP_PED
 struct INTERP_STATE
 {
 	int frame;
+	int playerType;		// in a car or on foot
 	INTERP_CAMERA camera;
 	INTERP_CAR cars[MAX_CARS];
 	INTERP_PED peds[MAX_PEDESTRIANS];
@@ -1674,6 +1675,7 @@ static INTERP_STATE interpCurr = { -1 };
 static void Interp_Capture(INTERP_STATE* s)
 {
 	s->frame = FrameCnt;
+	s->playerType = player[0].playerType;
 
 	s->camera.position = camera_position;
 	s->camera.angle = camera_angle;
@@ -1786,13 +1788,18 @@ static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
 	}
 }
 
+static void Interp_SetCamera(const INTERP_CAMERA* c)
+{
+	camera_position = c->position;
+	camera_angle = c->angle;
+	camera_matrix = c->view;
+	inv_camera_matrix = c->inverse;
+	face_camera = c->face;
+}
+
 static void Interp_Restore(const INTERP_STATE* s)
 {
-	camera_position = s->camera.position;
-	camera_angle = s->camera.angle;
-	camera_matrix = s->camera.view;
-	inv_camera_matrix = s->camera.inverse;
-	face_camera = s->camera.face;
+	Interp_SetCamera(&s->camera);
 
 	for (int i = 0; i < MAX_CARS; i++)
 	{
@@ -1829,7 +1836,8 @@ static void DrawRearViewMirror(void)
 
 	if (!gDoRearViewMirror || NumPlayers != 1 || NoPlayerControl || gShowMap ||
 		gInGameCutsceneActive || gInGameCutsceneDelay || events.cameraEvent != NULL ||
-		FadingScreen || carId < 0)
+		FadingScreen || carId < 0 ||
+		player[0].pPed != NULL)	// Tanner is getting in or out
 		return;
 
 	CAR_DATA* cp = &car_data[carId];
@@ -1993,6 +2001,15 @@ static void Interp_DrawMidFrame(void)
 	{
 		// nothing to blend across a cut: a half way frame would show the new view
 		// with the cars still behind. Hold the old image and keep the timing.
+
+		// on the tick the player gets in or out of a car the new camera hasn't
+		// settled yet, so keep the old view for this one tick
+		if (interpCurr.playerType != interpPrev.playerType)
+		{
+			interpCurr.camera = interpPrev.camera;
+			Interp_SetCamera(&interpCurr.camera);
+		}
+
 		while (VSync(-1) - gTickVBlank < 1)
 			SDL_Delay(1);
 	}
