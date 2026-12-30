@@ -7,6 +7,7 @@
 #include "C/system.h"
 #include "C/glaunch.h"
 #include "C/mission.h"
+#include "C/camera.h"
 #include "C/time.h"
 #include "C/loadsave.h"
 #include "C/overlay.h"
@@ -318,7 +319,7 @@ enum FEButtonAction
 #ifdef USE_EMBEDDED_FRONTEND_SCREENS
 #include "FEscreens.inc"
 #else
-PSXSCREEN PsxScreens[45];
+PSXSCREEN PsxScreens[46];
 #endif
 
 #define FE_OTSIZE 16
@@ -383,6 +384,7 @@ int VegasAreaScreen(int bSetup);
 int MirrorOnOffScreen(int bSetup);
 int InterpolationOnOffScreen(int bSetup);
 int SpeedometerScreen(int bSetup);
+int HoodCamScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -412,7 +414,8 @@ screenFunc fpUserFunctions[] = {
 	VegasAreaScreen,	// [A] userFunctionNum 25
 	MirrorOnOffScreen,	// [A] userFunctionNum 26
 	InterpolationOnOffScreen,	// [A] userFunctionNum 27
-	SpeedometerScreen	// [A] userFunctionNum 28
+	SpeedometerScreen,	// [A] userFunctionNum 28
+	HoodCamScreen		// [A] userFunctionNum 29
 };
 
 char* gfxNames[4] = {
@@ -838,6 +841,20 @@ static void SetupListScreen(PSXSCREEN* pScr, int count)
 		btn.h = pos.h;
 		btn.s_x = pos.s_x;
 		btn.s_y = pos.s_y;
+
+		// [A] longer than the Gameplay screen: carry on with the same spacing
+		if (i >= 2 && i >= PsxScreens[15].numButtons)
+		{
+			const PSXBUTTON& a = pScr->buttons[i - 2];
+			const PSXBUTTON& b = pScr->buttons[i - 1];
+
+			btn.x = b.x;
+			btn.y = b.y + (b.y - a.y);
+			btn.w = b.w;
+			btn.h = b.h;
+			btn.s_x = b.s_x;
+			btn.s_y = b.s_y + (b.s_y - a.s_y);
+		}
 		btn.l = btn.r = 0;
 		btn.u = i == 0 ? count : i;
 		btn.d = i == count - 1 ? 1 : i + 2;
@@ -853,7 +870,7 @@ static void SetListButton(PSXSCREEN* pScr, int index, int action, int var, const
 	strcpy(btn.Name, name);
 }
 
-// [A] turns the retail Invincibility on/off screen into Off / Cosmetic / On
+// [A] turns the retail Invincibility on/off screen into On / Cosmetic / Off
 static void SetupInvincibilityScreen()
 {
 	for (int s = 0; s < 40; s++)
@@ -867,9 +884,9 @@ static void SetupInvincibilityScreen()
 
 		SetupListScreen(pScr, 3);
 		pScr->userFunctionNum = 17;	// InvincibleOnOffScreen
-		SetListButton(pScr, 0, back, FE_MAKEVAR(10, INVINCIBLE_OFF), G_LTXT(GTXT_SpeedoOff));
+		SetListButton(pScr, 0, back, FE_MAKEVAR(10, INVINCIBLE_ON), G_LTXT(GTXT_On));
 		SetListButton(pScr, 1, back, FE_MAKEVAR(10, INVINCIBLE_COSMETIC), G_LTXT(GTXT_Cosmetic));
-		SetListButton(pScr, 2, back, FE_MAKEVAR(10, INVINCIBLE_ON), G_LTXT(GTXT_On));
+		SetListButton(pScr, 2, back, FE_MAKEVAR(10, INVINCIBLE_OFF), G_LTXT(GTXT_SpeedoOff));
 		return;
 	}
 }
@@ -883,19 +900,26 @@ static void SetupDisplayScreens()
 	PsxScreens[43].buttons[0].var = FE_MAKEVAR(17, 1);
 	PsxScreens[43].buttons[1].var = FE_MAKEVAR(17, 0);
 
-	SetupListScreen(&PsxScreens[42], 3);
+	SetupListScreen(&PsxScreens[42], 4);
 	SetListButton(&PsxScreens[42], 0, FE_MAKEVAR(BTN_NEXT_SCREEN, 43), -1, G_LTXT(GTXT_FrameInterpolation));
 	SetListButton(&PsxScreens[42], 1, FE_MAKEVAR(BTN_NEXT_SCREEN, 41), -1, G_LTXT(GTXT_RearViewMirror));
 	SetListButton(&PsxScreens[42], 2, FE_MAKEVAR(BTN_NEXT_SCREEN, 44), -1, G_LTXT(GTXT_Speedometer));
+	SetListButton(&PsxScreens[42], 3, FE_MAKEVAR(BTN_NEXT_SCREEN, 45), -1, "InCar View");
 
-	// speedometer: Off / mph / kph
+	// speedometer: mph / kph / Off
 	const int back = PsxScreens[31].buttons[0].action;
 
 	SetupListScreen(&PsxScreens[44], 3);
 	PsxScreens[44].userFunctionNum = 28;	// SpeedometerScreen
-	SetListButton(&PsxScreens[44], 0, back, FE_MAKEVAR(18, SPEEDO_OFF), G_LTXT(GTXT_SpeedoOff));
-	SetListButton(&PsxScreens[44], 1, back, FE_MAKEVAR(18, SPEEDO_MPH), G_LTXT(GTXT_Mph));
-	SetListButton(&PsxScreens[44], 2, back, FE_MAKEVAR(18, SPEEDO_KPH), G_LTXT(GTXT_Kph));
+	SetListButton(&PsxScreens[44], 0, back, FE_MAKEVAR(18, SPEEDO_MPH), G_LTXT(GTXT_Mph));
+	SetListButton(&PsxScreens[44], 1, back, FE_MAKEVAR(18, SPEEDO_KPH), G_LTXT(GTXT_Kph));
+	SetListButton(&PsxScreens[44], 2, back, FE_MAKEVAR(18, SPEEDO_OFF), G_LTXT(GTXT_SpeedoOff));
+
+	// in-car view: Bumper / Hood
+	SetupListScreen(&PsxScreens[45], 2);
+	PsxScreens[45].userFunctionNum = 29;	// HoodCamScreen
+	SetListButton(&PsxScreens[45], 0, back, FE_MAKEVAR(19, 0), "Bumper");
+	SetListButton(&PsxScreens[45], 1, back, FE_MAKEVAR(19, 1), "Hood");
 
 	SetupDisplayButton();
 }
@@ -1301,6 +1325,9 @@ void SetVariable(int var)
 			break;
 		case 18: // [A]
 			gSpeedometerMode = value;
+			break;
+		case 19: // [A]
+			gHoodCamera = value;
 			break;
 #ifndef PSX
 		case 17: // [A]
@@ -4356,8 +4383,8 @@ int InvincibleOnOffScreen(int bSetup)
 {
 	if (bSetup)
 	{
-		// buttons are Off, Cosmetic, On
-		pCurrButton = pCurrScreen->buttons + gInvincibleCar;
+		// buttons are On, Cosmetic, Off
+		pCurrButton = pCurrScreen->buttons + (INVINCIBLE_ON - gInvincibleCar);
 
 		return 1;
 	}
@@ -4396,8 +4423,18 @@ int SpeedometerScreen(int bSetup)
 {
 	if (bSetup)
 	{
-		// buttons are in the same order as SpeedometerMode
-		pCurrButton = pCurrScreen->buttons + gSpeedometerMode;
+		// buttons are mph, kph, Off
+		pCurrButton = pCurrScreen->buttons + (gSpeedometerMode + SPEEDO_MODES - 1) % SPEEDO_MODES;
+		return 1;
+	}
+	return 0;
+}
+
+int HoodCamScreen(int bSetup)
+{
+	if (bSetup)
+	{
+		pCurrButton = pCurrScreen->buttons + gHoodCamera;
 		return 1;
 	}
 	return 0;

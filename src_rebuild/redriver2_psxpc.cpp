@@ -592,8 +592,11 @@ int main(int argc, char** argv)
 		// [A] display defaults, a saved game config takes priority
 		extern int gDoRearViewMirror;
 		extern int gSpeedometerMode;
+		extern int gHoodCamera;
 		ini_sget(config, "game", "rearViewMirror", "%d", &gDoRearViewMirror);
 		ini_sget(config, "game", "speedometer", "%d", &gSpeedometerMode);
+		ini_sget(config, "game", "hoodCamera", "%d", &gHoodCamera);
+		gHoodCamera = gHoodCamera != 0;
 
 		if (gSpeedometerMode < 0 || gSpeedometerMode > 2)
 			gSpeedometerMode = 0;

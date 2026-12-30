@@ -710,19 +710,30 @@ static void DrawSpeedometer(void)
 
 	flash = 0;
 
-	// only flash if speeding can actually raise felony
-	if (gPlayerSpeeding && FelonyBar.active && !gPlayerImmune)
+	// only flash when speeding can still get the cops after you
+	if (gPlayerSpeeding && FelonyBar.active && !gPlayerImmune &&
+		maxCopCars > 0 &&
+		car_data[carId].felonyRating <= FELONY_PURSUIT_MIN_VALUE)
+	{
 		flash = OverlayFlashValue * 16; // 0..128
+	}
 
 	SetTextColour(128, 128 - flash, 128 - flash);
 
-		// scaled so a game speed of 205 reads 87 mph (140 kph)
-		speed = car_data[carId].hd.speed;
-	
-		if (gSpeedometerMode == SPEEDO_KPH)
-		sprintf(string, "%d%s", speed * 28 / 41, G_LTXT(GTXT_Kph));
+	// true speed over the ground. hd.speed is only an estimate which
+	// reads up to 12% high when travelling diagonally
+	{
+		const int vx = FIXEDH(car_data[carId].st.n.linearVelocity[0]);
+		const int vz = FIXEDH(car_data[carId].st.n.linearVelocity[2]);
+
+		speed = SquareRoot0(vx * vx + vz * vz);
+	}
+
+	// scaled so a game speed of 204 reads 87 mph (140 kph)
+	if (gSpeedometerMode == SPEEDO_KPH)
+		sprintf(string, "%d%s", (speed * 35 + 40) / 51, G_LTXT(GTXT_Kph));
 	else
-		sprintf(string, "%d%s", speed * 87 / 205, G_LTXT(GTXT_Mph));
+		sprintf(string, "%d%s", (speed * 87 + 102) / 204, G_LTXT(GTXT_Mph));
 
 	// right-aligned under the mini map, smaller than normal text so it fits on screen
 	gFontScale = 0.7f;
