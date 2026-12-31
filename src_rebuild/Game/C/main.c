@@ -1894,6 +1894,10 @@ static void DrawRearViewMirror(void)
 
 	RestoreMirrorEvents();
 
+#ifdef DYNAMIC_LIGHTING
+	AddCarDynamicLights();
+#endif
+
 	if (Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue))
 		DrawSkyDome();
 
@@ -2884,6 +2888,10 @@ void RenderGame2(int view)
 		addPrim(current->ot + 8, null);
 		current->primptr += sizeof(POLY_FT3);
 	}
+
+#ifdef DYNAMIC_LIGHTING
+	AddCarDynamicLights();
+#endif
 
 	// Steven Adams and Andreas Tawn of Havana team
 	notInDreaAndStevesEvilLair = Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue);

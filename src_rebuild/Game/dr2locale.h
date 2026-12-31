@@ -273,6 +273,11 @@ enum MissionStrId
 #define GTXT_FrameInterpolation	116		// "Frame Interpolation"
 #define GTXT_Cosmetic			117		// "Cosmetic"
 #define GTXT_On					118		// "On"
+// [A] in-car view and dynamic lights options (lines 120 to 123)
+#define GTXT_InCarView			119		// "InCar View"
+#define GTXT_Bumper				120		// "Bumper"
+#define GTXT_Hood				121		// "Hood"
+#define GTXT_DynamicLights		122		// "Dynamic Lights"
 
 #define MISSION_NAMES_START			MTXT_MRedRiver
 #define MISSION_NAMES_COUNT			(MTXT_EscapeRio - MISSION_NAMES_START + 1)

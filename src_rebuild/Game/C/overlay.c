@@ -806,8 +806,12 @@ void DisplayOverlays(void)
 		DrawOverheadMap();
 		DrawSpeedometer();
 
-		// like Driver 1, the mirror replaces the cop indicators
-		if (CopsCanSeePlayer && !(gDoRearViewMirror && NumPlayers == 1))
+		// like Driver 1, the mirror replaces the cop indicators.
+		// There is no mirror on foot, so the indicators come back then
+		int mirrorShown = gDoRearViewMirror && NumPlayers == 1 &&
+			player[0].playerCarId >= 0 && player[0].pPed == NULL;
+
+		if (CopsCanSeePlayer && !mirrorShown)
 		{
 			felony = GetPlayerFelony(&MainPlayer);
 

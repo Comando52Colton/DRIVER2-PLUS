@@ -44,6 +44,10 @@ extern u_short civ_clut[8][32][6];
 
 extern void DrawCar(CAR_DATA *cp, int view); // 0x000210B8
 
+#ifdef DYNAMIC_LIGHTING
+extern void AddCarDynamicLights(void);
+#endif
+
 #ifndef PSX
 // [A] loads car model from file
 char* LoadCarModelFromFile(char* dest, int modelNumber, int type);

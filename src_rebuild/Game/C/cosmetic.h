@@ -14,6 +14,7 @@ extern void AddIndicatorLight(CAR_DATA *cp, int Type); // 0x0002FAEC
 extern void AddBrakeLight(CAR_DATA *cp); // 0x0002FDE4
 extern void AddCopCarLight(CAR_DATA *cp); // 0x00030148
 extern void AddNightLights(CAR_DATA *cp); // 0x00030544
+extern void AddHeadlightPool(CAR_DATA *cp);
 
 extern void AddSmokingEngine(CAR_DATA *cp, int black_smoke, int WheelSpeed); // 0x00030D9C
 extern void AddExhaustSmoke(CAR_DATA *cp, int black_smoke, int WheelSpeed);

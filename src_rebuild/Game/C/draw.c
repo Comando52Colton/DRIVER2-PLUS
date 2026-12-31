@@ -709,6 +709,223 @@ void ConvertPolygonTypes(MODEL* model, _pct* pc)
 	}
 }
 
+#ifdef DYNAMIC_LIGHTING
+
+#define WALL_LIGHT_BOOST		4		// walls take this many times the light the ground does
+#define WALL_LIT_CELL_SIZE		500		// aimed size of one lit piece of a wall
+#define WALL_LIT_MAX_CELLS		5		// per side
+#define WALL_LIT_PRIM_RESERVE	70000	// stop cutting walls up when the primitive buffer gets this low
+
+extern int gNumDlights;
+struct DLIGHT
+{
+	SVECTOR position;
+	CVECTOR color;
+};
+
+extern DLIGHT gLights[MAX_DLIGHTS];
+
+static void WallViewPosition(SVECTOR* vert, SVECTOR* out)
+{
+	gte_ldv0(vert);
+	gte_rtps();
+	gte_stsv(out);
+}
+
+// can any light reach the box around these four view space points?
+static int IsWallInLight(SVECTOR* p)
+{
+	int minx, miny, minz, maxx, maxy, maxz;
+	int i;
+
+	minx = maxx = p[0].vx;
+	miny = maxy = p[0].vy;
+	minz = maxz = p[0].vz;
+
+	for (i = 1; i < 4; i++)
+	{
+		minx = MIN(minx, p[i].vx);	maxx = MAX(maxx, p[i].vx);
+		miny = MIN(miny, p[i].vy);	maxy = MAX(maxy, p[i].vy);
+		minz = MIN(minz, p[i].vz);	maxz = MAX(maxz, p[i].vz);
+	}
+
+	for (i = 0; i < gNumDlights; i++)
+	{
+		SVECTOR* l = &gLights[i].position;
+		int r = l->pad;
+
+		if (l->vx + r >= minx && l->vx - r <= maxx &&
+			l->vy + r >= miny && l->vy - r <= maxy &&
+			l->vz + r >= minz && l->vz - r <= maxz)
+			return 1;
+	}
+
+	return 0;
+}
+
+// scales up only what the lights added, so unlit parts stay as they were
+static u_int BoostWallLight(u_int base, u_int lit)
+{
+	u_int out = lit & 0xFF000000;
+	int shift;
+
+	for (shift = 0; shift < 24; shift += 8)
+	{
+		int b = base >> shift & 255;
+		int l = lit >> shift & 255;
+
+		out |= MIN(b + (l - b) * WALL_LIGHT_BOOST, 255) << shift;
+	}
+
+	return out;
+}
+
+static int WallCells(SVECTOR* a, SVECTOR* b)
+{
+	int length = MAX(MAX(ABS(a->vx - b->vx), ABS(a->vy - b->vy)), ABS(a->vz - b->vz));
+
+	return MIN(length / WALL_LIT_CELL_SIZE + 1, WALL_LIT_MAX_CELLS);
+}
+
+// Draws a building polygon in lit pieces if a light reaches it, as lighting
+// only the four corners of a large wall would miss most lights.
+// Returns 0, with the GTE left as the caller had it, if no light does.
+static int PlotBuildingPolyLit(SVECTOR* srcVerts, PL_POLYFT4* polys, int ptype, _pct* pc)
+{
+	SVECTOR grid[WALL_LIT_MAX_CELLS + 1][WALL_LIT_MAX_CELLS + 1];
+	u_int colours[WALL_LIT_MAX_CELLS + 1][WALL_LIT_MAX_CELLS + 1];
+	u_char us[WALL_LIT_MAX_CELLS + 1][WALL_LIT_MAX_CELLS + 1];
+	u_char vs[WALL_LIT_MAX_CELLS + 1][WALL_LIT_MAX_CELLS + 1];
+	SVECTOR view[4];
+	SVECTOR* c[4];
+	u_short uv[4];
+	POLY_GT4* prim;
+	int nu, nv, u, w, i, Z;
+
+	// corners as they appear on screen: v0, v1, v3, v2
+	c[0] = &srcVerts[polys->v0];
+	c[1] = &srcVerts[polys->v1];
+	c[2] = &srcVerts[polys->v3];
+	c[3] = &srcVerts[polys->v2];
+
+	for (i = 0; i < 4; i++)
+		WallViewPosition(c[i], &view[i]);
+
+	if (!IsWallInLight(view))
+	{
+		gte_ldv3(c[0], c[1], c[2]);
+		gte_rtpt();
+		return 0;
+	}
+
+	if (ptype == 23)
+	{
+		POLYGT4* pgt4 = (POLYGT4*)polys;
+		uv[0] = *(ushort*)&pgt4->uv0;
+		uv[1] = *(ushort*)&pgt4->uv1;
+		uv[2] = *(ushort*)&pgt4->uv3;
+		uv[3] = *(ushort*)&pgt4->uv2;
+	}
+	else
+	{
+		uv[0] = *(ushort*)&polys->uv0;
+		uv[1] = *(ushort*)&polys->uv1;
+		uv[2] = *(ushort*)&polys->uv3;
+		uv[3] = *(ushort*)&polys->uv2;
+	}
+
+	nu = MAX(WallCells(c[0], c[1]), WallCells(c[2], c[3]));
+	nv = MAX(WallCells(c[0], c[2]), WallCells(c[1], c[3]));
+
+	if (PRIMTAB_SIZE - (int)(pc->primptr - current->primtab) < WALL_LIT_PRIM_RESERVE)
+		nu = nv = 1;
+
+	// make the points and light each one once
+	for (w = 0; w <= nv; w++)
+	{
+		for (u = 0; u <= nu; u++)
+		{
+			int k[4];
+			int total = nu * nv;
+			int x = 0, y = 0, z = 0, tu = 0, tv = 0;
+			SVECTOR pos;
+
+			k[0] = (nu - u) * (nv - w);
+			k[1] = u * (nv - w);
+			k[2] = (nu - u) * w;
+			k[3] = u * w;
+
+			for (i = 0; i < 4; i++)
+			{
+				x += c[i]->vx * k[i];
+				y += c[i]->vy * k[i];
+				z += c[i]->vz * k[i];
+				tu += (uv[i] & 255) * k[i];
+				tv += (uv[i] >> 8) * k[i];
+			}
+
+			grid[w][u].vx = x / total;
+			grid[w][u].vy = y / total;
+			grid[w][u].vz = z / total;
+			us[w][u] = tu / total;
+			vs[w][u] = tv / total;
+
+			colours[w][u] = pc->colour;
+			WallViewPosition(&grid[w][u], &pos);
+			GetDLightLevel(&pos, &colours[w][u]);
+			colours[w][u] = BoostWallLight(pc->colour, colours[w][u]);
+		}
+	}
+
+	prim = (POLY_GT4*)pc->primptr;
+
+	for (w = 0; w < nv; w++)
+	{
+		for (u = 0; u < nu; u++)
+		{
+			gte_ldv3(&grid[w][u], &grid[w][u + 1], &grid[w + 1][u]);
+			gte_rtpt();
+
+			*(u_int*)&prim->r0 = colours[w][u];
+			*(u_int*)&prim->r1 = colours[w][u + 1];
+			*(u_int*)&prim->r2 = colours[w + 1][u];
+			*(u_int*)&prim->r3 = colours[w + 1][u + 1];
+
+			setPolyGT4(prim);
+
+			// keep the see-through flag of the flat polygon
+			if (pc->colour & 0x02000000)
+				setSemiTrans(prim, 1);
+
+			gte_stsxy3(&prim->x0, &prim->x1, &prim->x2);
+
+			gte_ldv0(&grid[w + 1][u + 1]);
+			gte_rtps();
+			gte_avsz4();
+			gte_stotz(&Z);
+			gte_stsxy(&prim->x3);
+
+			if (Z <= 5)
+				continue;
+
+			prim->u0 = us[w][u];			prim->v0 = vs[w][u];
+			prim->u1 = us[w][u + 1];		prim->v1 = vs[w][u + 1];
+			prim->u2 = us[w + 1][u];		prim->v2 = vs[w + 1][u];
+			prim->u3 = us[w + 1][u + 1];	prim->v3 = vs[w + 1][u + 1];
+
+			prim->tpage = pc->tpage;
+			prim->clut = pc->clut;
+
+			addPrim(pc->ot + (Z >> 1), prim);
+			prim++;
+		}
+	}
+
+	pc->primptr = (char*)prim;
+	return 1;
+}
+#endif // DYNAMIC_LIGHTING
+
 void PlotBuildingModel(MODEL* model, int rot, _pct* pc)
 {
 	int opz, Z, r;
@@ -761,6 +978,14 @@ void PlotBuildingModel(MODEL* model, int rot, _pct* pc)
 		{
 			pc->tpage = (*pc->ptexture_pages)[polys->texture_set];
 			pc->clut = (*pc->ptexture_cluts)[polys->texture_set][polys->texture_id];
+
+#ifdef DYNAMIC_LIGHTING
+			if (gEnableDlights && PlotBuildingPolyLit(srcVerts, polys, ptype, pc))
+			{
+				polys = (PL_POLYFT4*)((char*)polys + pc->polySizes[ptype]);
+				continue;
+			}
+#endif
 
 			prims = (POLY_FT4*)pc->primptr;
 
@@ -859,6 +1084,14 @@ void PlotBuildingModelSubdivNxN(MODEL* model, int rot, _pct* pc, int n)
 
 			pc->tpage = (*pc->ptexture_pages)[polys->texture_set];
 			pc->clut = (*pc->ptexture_cluts)[polys->texture_set][polys->texture_id];
+
+#ifdef DYNAMIC_LIGHTING
+			if (gEnableDlights && PlotBuildingPolyLit(srcVerts, polys, ptype, pc))
+			{
+				polys = (PL_POLYFT4*)((char*)polys + pc->polySizes[ptype]);
+				continue;
+			}
+#endif
 
 			minZ = pc->scribble[2];
 			if (pc->scribble[1] < minZ)
@@ -1401,7 +1634,15 @@ void DrawMapPSX(int* comp_val)
 				{
 					model = modelpointers[(ppco->value >> 6) | ((ppco->pos).vy & 1) << 10];
 
-					if (FrustrumCheck16(ppco, model->bounding_sphere) != -1)
+					int radius = model->bounding_sphere;
+
+#ifdef DYNAMIC_LIGHTING
+					// lamps must be processed while off screen, their light can still be seen
+					if (gEnableDlights && (model->flags2 & MODEL_FLAG_ANIMOBJ))
+						radius <<= 3;
+#endif
+
+					if (FrustrumCheck16(ppco, radius) != -1)
 					{
 						// sprity type
 						if (model->shape_flags & SHAPE_FLAG_SPRITE)
@@ -1560,11 +1801,6 @@ void DrawMapPSX(int* comp_val)
 }
 
 #ifdef DYNAMIC_LIGHTING
-struct DLIGHT
-{
-	SVECTOR position;
-	CVECTOR color;
-};
 
 int gEnableDlights = 0;
 
@@ -1608,9 +1844,14 @@ void GetDLightLevel(SVECTOR* position, u_int* inOutColor)
 		dy = (int)position->vy - (int)pLight->position.vy;
 		dz = (int)position->vz - (int)pLight->position.vz;
 
-		dist = SquareRoot0(dx * dx + dy * dy + dz * dz);
-
 		radius = pLight->position.pad;
+
+		// skip far lights early, squaring large distances would overflow
+		if (ABS(dx) > radius || ABS(dy) > radius || ABS(dz) > radius) {
+			continue;
+		}
+
+		dist = SquareRoot0(dx * dx + dy * dy + dz * dz);
 
 		if (dist > radius) {
 			continue;

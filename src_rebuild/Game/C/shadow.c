@@ -795,99 +795,141 @@ void clippedPoly(void)
 }
 
 
-// [D] [T]
-void sQuad(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, CVECTOR* light_col, int LightSortCorrect)
+// col holds the colours of v0, v1, v2, v3
+static void EmitPoolQuad(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, CVECTOR* col, int LightSortCorrect)
 {
 	int z1;
 	int z[4];
-	
+
 	POLY_G4 *poly;
 
 	poly = (POLY_G4*)current->primptr;
 
-#if 0
-	if (v0->vz < 1001 || v1->vz < 1001 || v2->vz < 1001 || v3->vz < 1001)
+	poly->r0 = col[0].r;
+	poly->g0 = col[0].g;
+	poly->b0 = col[0].b;
+
+	poly->r1 = col[1].r;
+	poly->g1 = col[1].g;
+	poly->b1 = col[1].b;
+
+	poly->r2 = col[3].r;
+	poly->g2 = col[3].g;
+	poly->b2 = col[3].b;
+
+	poly->r3 = col[2].r;
+	poly->g3 = col[2].g;
+	poly->b3 = col[2].b;
+
+	gte_ldv3(v0, v1, v3);
+	gte_rtpt();
+
+	setPolyG4(poly);
+	setSemiTrans(poly, 1);
+
+	gte_stsxy3(&poly->x0, &poly->x1, &poly->x2);
+	gte_stsz3(&z[0], &z[1], &z[2]);
+
+	gte_ldv0(v2);
+	gte_rtps();
+
+	gte_stsxy(&poly->x3);
+	gte_stsz(&z[3]);
+
+	z1 = (z[0] + z[1] + z[2] + z[3] >> 2) + LightSortCorrect;
+
+	if (z1 < 0)
+		z1 = 0;
+
+	z1 >>= 3;
+
+	addPrim(current->ot + z1, poly);
+	current->primptr += sizeof(POLY_G4);
+
+	POLY_FT3* null = (POLY_FT3*)current->primptr;
+
+	setPolyFT3(null);
+	null->x0 = -1;
+	null->y0 = -1;
+	null->x1 = -1;
+	null->y1 = -1;
+	null->x2 = -1;
+	null->y2 = -1;
+	null->tpage = 0x20;
+
+	addPrim(current->ot + z1, null);
+	current->primptr += sizeof(POLY_FT3);
+}
+
+#define POOL_CLIP_STEPS	5
+
+// [D] [T]
+// The vertices are in view space. Light fades from v1 to the three other corners.
+void sQuad(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, CVECTOR* light_col, int LightSortCorrect)
+{
+	CVECTOR col[4];
+	SVECTOR grid[POOL_CLIP_STEPS + 1][POOL_CLIP_STEPS + 1];
+	int u, w, nearZ;
+
+	nearZ = scr_z / 2;
+
+	if (v0->vz > nearZ && v1->vz > nearZ && v2->vz > nearZ && v3->vz > nearZ)
 	{
-		if (v0->vz > 0 || v1->vz > 0 || v2->vz > 0 || v3->vz > 0)
+		col[0].r = col[0].g = col[0].b = 0;
+		col[2] = col[3] = col[0];
+		col[1] = *light_col;
+
+		EmitPoolQuad(v0, v1, v2, v3, col, LightSortCorrect);
+		return;
+	}
+
+	// completely behind the camera
+	if (v0->vz <= nearZ && v1->vz <= nearZ && v2->vz <= nearZ && v3->vz <= nearZ)
+		return;
+
+	// partly behind: cut into pieces and keep those in front, as projecting
+	// a vertex from behind the camera gives a broken shape
+	for (w = 0; w <= POOL_CLIP_STEPS; w++)
+	{
+		for (u = 0; u <= POOL_CLIP_STEPS; u++)
 		{
-			cv[0] = *v0;
-			cv[1] = *v1;
-			cv[2] = *v3;
+			int a = (POOL_CLIP_STEPS - u) * (POOL_CLIP_STEPS - w);
+			int b = u * (POOL_CLIP_STEPS - w);
+			int c = (POOL_CLIP_STEPS - u) * w;
+			int d = u * w;
+			int total = POOL_CLIP_STEPS * POOL_CLIP_STEPS;
 
-			cv[1].pad = light_col;
-
-			numcv = 3;
-			lastcv = 2;
-			clippedPoly();
-
-			cv[0] = *v2;
-			cv[1] = *v1;
-			cv[2] = *v3;
-
-			cv[1].pad = light_col;
-
-			numcv = 3;
-			lastcv = 2;
-			clippedPoly();
+			grid[w][u].vx = (v0->vx * a + v1->vx * b + v3->vx * c + v2->vx * d) / total;
+			grid[w][u].vy = (v0->vy * a + v1->vy * b + v3->vy * c + v2->vy * d) / total;
+			grid[w][u].vz = (v0->vz * a + v1->vz * b + v3->vz * c + v2->vz * d) / total;
 		}
 	}
-	else
-#endif
+
+	for (w = 0; w < POOL_CLIP_STEPS; w++)
 	{
-		poly->r1 = light_col->r;
-		poly->g1 = light_col->g;
-		poly->b1 = light_col->b;
+		for (u = 0; u < POOL_CLIP_STEPS; u++)
+		{
+			int i;
 
-		poly->r0 = 0;
-		poly->g0 = 0;
-		poly->b0 = 0;
+			if (grid[w][u].vz <= nearZ || grid[w][u + 1].vz <= nearZ ||
+				grid[w + 1][u].vz <= nearZ || grid[w + 1][u + 1].vz <= nearZ)
+				continue;
 
-		poly->r2 = 0;
-		poly->g2 = 0;
-		poly->b2 = 0;
+			// corners in the order v0, v1, v2, v3
+			for (i = 0; i < 4; i++)
+			{
+				int cu = u + (i == 1 || i == 2);
+				int cw = w + (i >= 2);
+				// same fade as the two triangles of the uncut quad, split from v1 to v3
+				int k = MIN(cu, POOL_CLIP_STEPS - cw);
 
-		poly->r3 = 0;
-		poly->g3 = 0;
-		poly->b3 = 0;
-		
-		gte_ldv3(v0, v1, v3);
-		gte_rtpt();
+				col[i].r = light_col->r * k / POOL_CLIP_STEPS;
+				col[i].g = light_col->g * k / POOL_CLIP_STEPS;
+				col[i].b = light_col->b * k / POOL_CLIP_STEPS;
+			}
 
-		setPolyG4(poly);
-		setSemiTrans(poly, 1);
-
-		gte_stsxy3(&poly->x0, &poly->x1, &poly->x2);
-		gte_stsz3(&z[0], &z[1], &z[2]);
-
-		gte_ldv0(v2);
-		gte_rtps();
-
-		gte_stsxy(&poly->x3);
-		gte_stsz(&z[3]);
-		
-		z1 = (z[0] + z[1] + z[2] + z[3] >> 2) + LightSortCorrect;
-
-		if (z1 < 0)
-			z1 = 0;
-	
-		z1 >>= 3;
-
-		addPrim(current->ot + z1, poly);
-		current->primptr += sizeof(POLY_G4);
-
-		POLY_FT3* null = (POLY_FT3*)current->primptr;
-
-		setPolyFT3(null);
-		null->x0 = -1;
-		null->y0 = -1;
-		null->x1 = -1;
-		null->y1 = -1;
-		null->x2 = -1;
-		null->y2 = -1;
-		null->tpage = 0x20;
-
-		addPrim(current->ot + z1, null);
-		current->primptr += sizeof(POLY_FT3);
+			EmitPoolQuad(&grid[w][u], &grid[w][u + 1], &grid[w + 1][u + 1], &grid[w + 1][u], col, LightSortCorrect);
+		}
 	}
 }
 

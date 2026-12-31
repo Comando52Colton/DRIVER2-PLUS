@@ -7,7 +7,7 @@
 
 #ifndef PSX
 #define DYNAMIC_LIGHTING
-#define MAX_DLIGHTS				32
+#define MAX_DLIGHTS				64
 #endif
 
 #ifndef PSX

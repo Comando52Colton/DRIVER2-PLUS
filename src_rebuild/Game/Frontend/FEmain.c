@@ -28,6 +28,7 @@
 #include "PsyX/PsyX_render.h"
 #include "../utils/targa.h"
 #include "../utils/hqfont.h"
+#include "../C/draw.h"
 
 #define HIRES_FONTS
 
@@ -319,7 +320,7 @@ enum FEButtonAction
 #ifdef USE_EMBEDDED_FRONTEND_SCREENS
 #include "FEscreens.inc"
 #else
-PSXSCREEN PsxScreens[46];
+PSXSCREEN PsxScreens[47];
 #endif
 
 #define FE_OTSIZE 16
@@ -385,6 +386,7 @@ int MirrorOnOffScreen(int bSetup);
 int InterpolationOnOffScreen(int bSetup);
 int SpeedometerScreen(int bSetup);
 int HoodCamScreen(int bSetup);
+int DynamicLightsScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -415,7 +417,8 @@ screenFunc fpUserFunctions[] = {
 	MirrorOnOffScreen,	// [A] userFunctionNum 26
 	InterpolationOnOffScreen,	// [A] userFunctionNum 27
 	SpeedometerScreen,	// [A] userFunctionNum 28
-	HoodCamScreen		// [A] userFunctionNum 29
+	HoodCamScreen,		// [A] userFunctionNum 29
+	DynamicLightsScreen	// [A] userFunctionNum 30
 };
 
 char* gfxNames[4] = {
@@ -891,6 +894,12 @@ static void SetupInvincibilityScreen()
 	}
 }
 
+#ifdef DYNAMIC_LIGHTING
+#define DISPLAY_BUTTONS	5
+#else
+#define DISPLAY_BUTTONS	4
+#endif
+
 // [A] Display screen and the screens behind its buttons
 static void SetupDisplayScreens()
 {
@@ -900,11 +909,20 @@ static void SetupDisplayScreens()
 	PsxScreens[43].buttons[0].var = FE_MAKEVAR(17, 1);
 	PsxScreens[43].buttons[1].var = FE_MAKEVAR(17, 0);
 
-	SetupListScreen(&PsxScreens[42], 4);
+	SetupListScreen(&PsxScreens[42], DISPLAY_BUTTONS);
 	SetListButton(&PsxScreens[42], 0, FE_MAKEVAR(BTN_NEXT_SCREEN, 43), -1, G_LTXT(GTXT_FrameInterpolation));
 	SetListButton(&PsxScreens[42], 1, FE_MAKEVAR(BTN_NEXT_SCREEN, 41), -1, G_LTXT(GTXT_RearViewMirror));
 	SetListButton(&PsxScreens[42], 2, FE_MAKEVAR(BTN_NEXT_SCREEN, 44), -1, G_LTXT(GTXT_Speedometer));
-	SetListButton(&PsxScreens[42], 3, FE_MAKEVAR(BTN_NEXT_SCREEN, 45), -1, "InCar View");
+	SetListButton(&PsxScreens[42], 3, FE_MAKEVAR(BTN_NEXT_SCREEN, 45), -1, G_LTXT(GTXT_InCarView));
+#ifdef DYNAMIC_LIGHTING
+	SetListButton(&PsxScreens[42], 4, FE_MAKEVAR(BTN_NEXT_SCREEN, 46), -1, G_LTXT(GTXT_DynamicLights));
+
+	// dynamic lights on/off
+	PsxScreens[46] = PsxScreens[31];
+	PsxScreens[46].userFunctionNum = 30;	// DynamicLightsScreen
+	PsxScreens[46].buttons[0].var = FE_MAKEVAR(20, 1);
+	PsxScreens[46].buttons[1].var = FE_MAKEVAR(20, 0);
+#endif
 
 	// speedometer: mph / kph / Off
 	const int back = PsxScreens[31].buttons[0].action;
@@ -918,8 +936,8 @@ static void SetupDisplayScreens()
 	// in-car view: Bumper / Hood
 	SetupListScreen(&PsxScreens[45], 2);
 	PsxScreens[45].userFunctionNum = 29;	// HoodCamScreen
-	SetListButton(&PsxScreens[45], 0, back, FE_MAKEVAR(19, 0), "Bumper");
-	SetListButton(&PsxScreens[45], 1, back, FE_MAKEVAR(19, 1), "Hood");
+	SetListButton(&PsxScreens[45], 0, back, FE_MAKEVAR(19, 0), G_LTXT(GTXT_Bumper));
+	SetListButton(&PsxScreens[45], 1, back, FE_MAKEVAR(19, 1), G_LTXT(GTXT_Hood));
 
 	SetupDisplayButton();
 }
@@ -1329,6 +1347,11 @@ void SetVariable(int var)
 		case 19: // [A]
 			gHoodCamera = value;
 			break;
+#ifdef DYNAMIC_LIGHTING
+		case 20: // [A]
+			gEnableDlights = value;
+			break;
+#endif
 #ifndef PSX
 		case 17: // [A]
 		{
@@ -4437,6 +4460,18 @@ int HoodCamScreen(int bSetup)
 		pCurrButton = pCurrScreen->buttons + gHoodCamera;
 		return 1;
 	}
+	return 0;
+}
+
+int DynamicLightsScreen(int bSetup)
+{
+#ifdef DYNAMIC_LIGHTING
+	if (bSetup)
+	{
+		pCurrButton = pCurrScreen->buttons + (gEnableDlights ? 0 : 1);
+		return 1;
+	}
+#endif
 	return 0;
 }
 

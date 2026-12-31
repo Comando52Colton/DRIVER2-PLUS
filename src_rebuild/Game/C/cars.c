@@ -1400,6 +1400,20 @@ int IsHoodCamCar(int carId)
 		player[CurrentPlayerView].cameraCarId == carId;
 }
 
+static int CarNightLightsOn(CAR_DATA* cp)
+{
+	if (!gLightsOn || lightsOnDelay[cp->id])
+		return 0;
+
+	if (cp->controlType == CONTROL_TYPE_CIV_AI)
+	{
+		return cp->ai.c.thrustState != CIV_AI_THRUST_STOP || (cp->ai.c.ctrlState != CIV_AI_CTRL_PARKED && cp->ai.c.ctrlState != CIV_AI_CTRL_EMPTY && cp->ai.c.ctrlState != CIV_AI_CTRL_STOP_AT_NODE) ||
+			IsCountdownTargetCar(cp);	// [A] target car lights are on during the 321 countdown
+	}
+
+	return SilenceThisCar(cp->id) == 0;
+}
+
 // [D] [T] [A]
 void DrawCar(CAR_DATA* cp, int view)
 {
@@ -1440,7 +1454,12 @@ void DrawCar(CAR_DATA* cp, int view)
 		else
 			RightLight = 0;
 
+		// the cast headlight replaces the old pool
+#ifdef DYNAMIC_LIGHTING
+		if (!gEnableDlights && !hoodView && gLightsOn != 0 && !lightsOnDelay[cp->id])
+#else
 		if (!hoodView && gLightsOn != 0 && !lightsOnDelay[cp->id])
+#endif
 		{
 			col.r = 191;
 			col.g = 191;
@@ -1461,7 +1480,12 @@ void DrawCar(CAR_DATA* cp, int view)
 	SetFrustrumMatrix();
 
 	if (FrustrumCheck(&pos, 800) == -1)
+	{
+		// the pool reaches further than the body, so it can still be in view
+		if (CarNightLightsOn(cp))
+			AddHeadlightPool(cp);
 		return;
+	}
 
 	// corners for frustrum checking of big cars
 	corners[0].vx = corners[1].vx = pos.vx + cp->hd.oBox.radii[0].vx;
@@ -1490,6 +1514,8 @@ void DrawCar(CAR_DATA* cp, int view)
 		FrustrumCheck(corners + 2, 0) == -1 &&
 		FrustrumCheck(corners + 3, 0) == -1)
 	{
+		if (CarNightLightsOn(cp))
+			AddHeadlightPool(cp);
 		return;
 	}
 
@@ -1646,17 +1672,8 @@ void DrawCar(CAR_DATA* cp, int view)
 	else if (cp->controlType == CONTROL_TYPE_CIV_AI)
 		CivCarFX(cp);
 
-	if (gLightsOn && !lightsOnDelay[cp->id])
-	{
-		if (cp->controlType == CONTROL_TYPE_CIV_AI)
-		{
-			if (cp->ai.c.thrustState != CIV_AI_THRUST_STOP || (cp->ai.c.ctrlState != CIV_AI_CTRL_PARKED && cp->ai.c.ctrlState != CIV_AI_CTRL_EMPTY && cp->ai.c.ctrlState != CIV_AI_CTRL_STOP_AT_NODE) ||
-				IsCountdownTargetCar(cp))	// [A] target car lights are on during the 321 countdown
-				AddNightLights(cp);
-		}
-		else if (SilenceThisCar(cp->id) == 0)
-			AddNightLights(cp);
-	}
+	if (CarNightLightsOn(cp))
+		AddNightLights(cp);
 
 	if(CarHasSiren(cp->ap.model))
 	{
@@ -1669,6 +1686,147 @@ void DrawCar(CAR_DATA* cp, int view)
 		}
 	}
 }
+
+#ifdef DYNAMIC_LIGHTING
+
+#define HEADLIGHT_CAST_DIST		3000	// how far ahead of the car the pool is centred
+#define HEADLIGHT_CAST_RADIUS	3200
+#define SIREN_CAST_RADIUS		2200
+#define CAR_LIGHT_VIEW_DIST		30000	// view space positions have to fit in an SVECTOR
+
+static void AddCarDlight(int x, int y, int z, int r, int g, int b, int radius)
+{
+	VECTOR v;
+	CVECTOR col;
+
+	v.vx = x - camera_position.vx;
+	v.vy = y - camera_position.vy;
+	v.vz = z - camera_position.vz;
+
+	if (ABS(v.vx) > CAR_LIGHT_VIEW_DIST || ABS(v.vz) > CAR_LIGHT_VIEW_DIST)
+		return;
+
+	Apply_Inv_CameraMatrix(&v);
+
+	// the view transform scales the axes, so check the range again
+	if (ABS(v.vx) > 32000 || ABS(v.vy) > 32000 || ABS(v.vz) > 32000)
+		return;
+
+	col.r = r;
+	col.g = g;
+	col.b = b;
+	col.cd = 0;
+
+	AddDlight(&v, &col, radius);
+}
+
+// same test as DrawAllTheCars, so no light appears before its car does
+static int IsCarInDrawRange(CAR_DATA* cp)
+{
+	int dx, dz, dist;
+
+	if (!PositionVisible((VECTOR*)cp->hd.where.t))
+		return 0;
+
+	dx = ABS(camera_position.vx - cp->hd.where.t[0]);
+	dz = ABS(camera_position.vz - cp->hd.where.t[2]);
+
+	dist = dx < dz ? dz + dx / 2 : dx + dz / 2;
+
+	return dist < VIEW_DRAW_DISTANCE;
+}
+
+static int IsCarSirenOn(CAR_DATA* cp)
+{
+	int i;
+
+	if (!CarHasSiren(cp->ap.model))
+		return 0;
+
+	// a player sounding the siren
+	for (i = 0; i < NumPlayers; i++)
+	{
+		if (player[i].playerCarId == CAR_INDEX(cp) && player[i].horn.on)
+			return 1;
+	}
+
+	// same cars that DrawCar puts flashing lights on
+	if (IS_ROADBLOCK_CAR(cp) || cp->controlType == CONTROL_TYPE_PURSUER_AI ||
+		gInGameCutsceneActive && cp->controlType == CONTROL_TYPE_CUTSCENE && force_siren[CAR_INDEX(cp)] != 0 ||
+		gCurrentMissionNumber == 26 && cp->controlType == CONTROL_TYPE_CUTSCENE && cp->ap.model == SPECIAL_CAR_SLOT)
+	{
+		return cp->ai.p.dying < 75;
+	}
+
+	return 0;
+}
+
+// Light cast by car lamps onto the world. Has to run before the map is drawn.
+void AddCarDynamicLights(void)
+{
+	int i;
+	CAR_DATA* cp;
+
+	if (!gEnableDlights)
+		return;
+
+	// headlights: player cars only, weaker with one side smashed
+	for (i = 0; gLightsOn && i < NumPlayers; i++)
+	{
+		int lamps, level, dir;
+
+		if (player[i].playerCarId < 0)
+			continue;
+
+		cp = &car_data[player[i].playerCarId];
+
+		if (cp->hd.where.m[1][1] < 100 || lightsOnDelay[cp->id] || !IsCarInDrawRange(cp))
+			continue;
+
+		lamps = (cp->ap.damage[0] < 1000) + (cp->ap.damage[1] < 1000);
+
+		if (lamps == 0)
+			continue;
+
+		level = lamps * 80;
+		dir = cp->hd.direction;
+
+		AddCarDlight(
+			cp->hd.where.t[0] + FIXEDH(RSIN(dir) * HEADLIGHT_CAST_DIST),
+			-cp->hd.where.t[1],
+			cp->hd.where.t[2] + FIXEDH(RCOS(dir) * HEADLIGHT_CAST_DIST),
+			level, level, level, HEADLIGHT_CAST_RADIUS);
+	}
+
+	// sirens: every car that has them running.
+	// Dawn and dusk are darker than day, so they cast even before or after the city lights
+	if (!gLightsOn && !(M_BIT(gTimeOfDay) & (M_BIT(TIME_DAWN) | M_BIT(TIME_DUSK))))
+		return;
+
+	for (i = 0; i < MAX_CARS; i++)
+	{
+		int phase, level, red;
+
+		cp = &car_data[i];
+
+		if (cp->controlType == CONTROL_TYPE_NONE || cp->hd.where.m[1][1] < 100 || !IsCarSirenOn(cp) || !IsCarInDrawRange(cp))
+			continue;
+
+		phase = (CameraCnt * 16) & 127;
+		level = 110 + (phase & 63) * 2;
+
+		if (GameLevel == 0)
+			red = 1;				// Chicago
+		else if (GameLevel == 2)
+			red = phase < 64;		// Las Vegas alternates
+		else
+			red = 0;				// Havana, Rio
+
+		AddCarDlight(cp->hd.where.t[0], -cp->hd.where.t[1], cp->hd.where.t[2],
+			red ? level : 0, 0, red ? 0 : level, SIREN_CAST_RADIUS);
+	}
+}
+#endif // DYNAMIC_LIGHTING
 
 // [D] [T]
 char GetCarPalIndex(int tpage)

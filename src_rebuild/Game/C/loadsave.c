@@ -14,6 +14,7 @@
 #include "pres.h"
 #include "pause.h"
 #include "platform.h"
+#include "draw.h"
 
 #ifndef PSX
 #include <stdlib.h>		// getenv
@@ -72,6 +73,10 @@ struct CONFIG_SAVE_HEADER
 	// [A] hood camera option
 	u_int hoodCamMagic;
 	int gHoodCamera;
+
+	// [A] dynamic lights option
+	u_int dlightMagic;
+	int gEnableDlights;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
@@ -81,6 +86,7 @@ struct CONFIG_SAVE_HEADER
 #define HOODCAM_MAGIC		0x444F4F48
 #define SPEEDO_MAGIC		0x4F445053
 #define INTERP_MAGIC		0x50544E49
+#define DLIGHT_MAGIC		0x54474C44
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -516,6 +522,11 @@ int SaveConfigData(char* buffer)
 	header->hoodCamMagic = HOODCAM_MAGIC;
 	header->gHoodCamera = gHoodCamera;
 
+#ifdef DYNAMIC_LIGHTING
+	header->dlightMagic = DLIGHT_MAGIC;
+	header->gEnableDlights = gEnableDlights;
+#endif
+
 #ifndef PSX
 	extern int gFrameInterpolation;
 	header->interpMagic = INTERP_MAGIC;
@@ -571,6 +582,12 @@ int LoadConfigData(char* buffer)
 
 	if (header->hoodCamMagic == HOODCAM_MAGIC)
 		gHoodCamera = header->gHoodCamera != 0;
+
+#ifdef DYNAMIC_LIGHTING
+	// overrides config.ini once a choice has been saved
+	if (header->dlightMagic == DLIGHT_MAGIC)
+		gEnableDlights = header->gEnableDlights != 0;
+#endif
 
 #ifndef PSX
 	extern int gFrameInterpolation;

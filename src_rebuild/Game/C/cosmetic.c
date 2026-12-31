@@ -5,6 +5,7 @@
 #include "handling.h"
 #include "cars.h"
 #include "debris.h"
+#include "draw.h"
 #include "pause.h"
 #include "camera.h"
 #include "director.h"
@@ -457,6 +458,30 @@ void AddCopCarLight(CAR_DATA *cp)
 int gPlayerCarLights = 0;
 int gcar_num = 0;
 
+// only the front pool of AddNightLights, for a car that is off screen while its pool may not be
+void AddHeadlightPool(CAR_DATA *cp)
+{
+	CVECTOR col;
+
+#ifdef DYNAMIC_LIGHTING
+	if (gEnableDlights && cp->controlType == CONTROL_TYPE_PLAYER)
+		return;
+#endif
+
+	// same brightness steps per side as AddNightLights
+	LeftLight = (cp->ap.damage[0] < 1000) + (cp->ap.damage[0] < 500);
+	RightLight = (cp->ap.damage[1] < 1000) + (cp->ap.damage[1] < 500);
+
+	if (LeftLight == 0 && RightLight == 0)
+		return;
+
+	col.r = 255;
+	col.g = 255;
+	col.b = 255;
+
+	PlacePoolForCar(cp, &col, 1, 0);
+}
+
 // [D] [T]
 void AddNightLights(CAR_DATA *cp)
 {
@@ -644,6 +669,12 @@ void AddNightLights(CAR_DATA *cp)
 	}
 
 	// front lights pool
+#ifdef DYNAMIC_LIGHTING
+	// player cars cast a real headlight instead, other cars keep the pool
+	if (gEnableDlights && cp->controlType == CONTROL_TYPE_PLAYER)
+		lit = 0;
+#endif
+
 	if (lit)
 	{
 		col.r = 255;

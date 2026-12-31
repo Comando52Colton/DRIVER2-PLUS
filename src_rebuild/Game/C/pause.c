@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "loadsave.h"
 #include "cutrecorder.h"
+#include "draw.h"
 
 #define REPLAY_NAME_LEN		16
 #define SCORE_NAME_LEN		5
@@ -309,26 +310,28 @@ void ToggleRearViewMirror(int direction)
 	gDoRearViewMirror ^= 1;
 }
 
-static char HoodCamText[24];
-
-static void UpdateHoodCamText(void)
-{
-	strcpy(HoodCamText, gHoodCamera ? "InCar View: Hood" : "InCar View: Bumper");
-}
-
 void ToggleHoodCamera(int direction)
 {
 	gHoodCamera ^= 1;
-	UpdateHoodCamText();
 }
+
+#ifdef DYNAMIC_LIGHTING
+void ToggleDynamicLights(int direction)
+{
+	gEnableDlights = !gEnableDlights;
+}
+#endif
 
 MENU_ITEM PauseOptionsItems[] =
 {
 	{ G_LTXT_ID(GTXT_SfxVolume), PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&SfxVolume, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_MusicVolume), PAUSE_TYPE_MUSICVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&MusicVolume, MENU_QUIT_NONE, NULL },
-	{ G_LTXT_ID(GTXT_RearViewMirror), PAUSE_TYPE_FUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_RearViewMirror), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleRearViewMirror, MENU_QUIT_NONE, NULL },
 	{ G_LTXT_ID(GTXT_Speedometer), PAUSE_TYPE_VALUE | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&Speedometer, MENU_QUIT_NONE, NULL },
-	{ HoodCamText, PAUSE_TYPE_FUNC, 2u, ToggleHoodCamera, MENU_QUIT_NONE, NULL },
+	{ G_LTXT_ID(GTXT_InCarView), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleHoodCamera, MENU_QUIT_NONE, NULL },
+#ifdef DYNAMIC_LIGHTING
+	{ G_LTXT_ID(GTXT_DynamicLights), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleDynamicLights, MENU_QUIT_NONE, NULL },
+#endif
 	{ NULL, PAUSE_TYPE_ENDITEMS, 0u, NULL, MENU_QUIT_NONE, NULL }
 };
 
@@ -853,10 +856,10 @@ int MaxMenuStringLength(MENU_HEADER *pMenu)
 
 		if (pItems->Type & PAUSE_TYPE_VALUE)	// [A] room for the longest value
 		{
-			const int ids[] = { GTXT_SpeedoOff, GTXT_Mph, GTXT_Kph, GTXT_Cosmetic, GTXT_On };
+			const int ids[] = { GTXT_SpeedoOff, GTXT_Mph, GTXT_Kph, GTXT_Cosmetic, GTXT_On, GTXT_Bumper, GTXT_Hood };
 			int longest = 0;
 
-			for (int i = 0; i < 5; i++)
+			for (int i = 0; i < 7; i++)
 				longest = MAX(longest, StringWidth(G_LTXT(ids[i])));
 
 			temp += 10 + longest;
@@ -911,8 +914,6 @@ void InitaliseMenu(PAUSEMODE mode)
 {
 	MENU_HEADER* pNewMenu;
 	int i;
-
-	UpdateHoodCamText();
 
 	for (i = 0; i < PAUSE_MENU_LEVELS; i++)
 	{
@@ -1164,7 +1165,21 @@ void DrawVisibleMenus(void)
 		{
 			char* value = SpeedometerText;
 
-			if (pItem->func != (pauseFunc)&Speedometer)	// invincibility
+			if (pItem->func == (pauseFunc)&ToggleRearViewMirror)
+			{
+				value = G_LTXT(gDoRearViewMirror ? GTXT_On : GTXT_SpeedoOff);
+			}
+			else if (pItem->func == (pauseFunc)&ToggleHoodCamera)
+			{
+				value = G_LTXT(gHoodCamera ? GTXT_Hood : GTXT_Bumper);
+			}
+#ifdef DYNAMIC_LIGHTING
+			else if (pItem->func == (pauseFunc)&ToggleDynamicLights)
+			{
+				value = G_LTXT(gEnableDlights ? GTXT_On : GTXT_SpeedoOff);
+			}
+#endif
+			else if (pItem->func != (pauseFunc)&Speedometer)	// invincibility
 			{
 				value = G_LTXT(gInvincibleCar == INVINCIBLE_ON ? GTXT_On :
 					gInvincibleCar == INVINCIBLE_COSMETIC ? GTXT_Cosmetic : GTXT_SpeedoOff);
