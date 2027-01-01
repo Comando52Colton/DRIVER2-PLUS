@@ -937,7 +937,9 @@ void ProcessSpoolInfoLump(char *lump_ptr, int lump_size)
 	RegionSpoolInfo = ptr;
 
 	// [A] bug fix for VEGAS. This doesn't happen in OpenDriverEngine since region loading is better
-	if (GameLevel == 2)
+	// Single player map only: multiplayer ones don't have this region, so it read a wrong offset
+	// and wrote over the model of the extra resident car (stretched part)
+	if (GameLevel == 2 && !gMultiplayerLevels && num_of_regions > 624 && spoolinfo_offsets[624] != 0xFFFF)
 	{
 		Spool* spoolptr;
 		spoolptr = (Spool*)(RegionSpoolInfo + spoolinfo_offsets[624]);
