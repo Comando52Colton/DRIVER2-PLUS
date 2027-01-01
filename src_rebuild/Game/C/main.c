@@ -2022,6 +2022,13 @@ static void DrawRearViewMirror(void)
 // draws and presents a frame half way between the previous tick and this one
 static void Interp_DrawMidFrame(void)
 {
+	extern int g_skipSwapInterval;	// PsyX: set while the speed up key (backspace) is held
+
+	// while speeding up, the extra frame costs as much time as the real one. It would also
+	// lose key presses: drawing the real frame after it clears FastForward before it's used
+	if (g_skipSwapInterval)
+		return;
+
 	if (!gFrameInterpolation || pauseflag || FastForward || FadingScreen || FrameCnt <= 5)
 		return;
 
