@@ -77,6 +77,10 @@ struct CONFIG_SAVE_HEADER
 	// [A] dynamic lights option
 	u_int dlightMagic;
 	int gEnableDlights;
+
+	// [A] car shine option
+	u_int shineMagic;
+	int gCarShine;
 };
 
 #define EXTRA_SCORES_MAGIC	0x53435845
@@ -87,6 +91,7 @@ struct CONFIG_SAVE_HEADER
 #define SPEEDO_MAGIC		0x4F445053
 #define INTERP_MAGIC		0x50544E49
 #define DLIGHT_MAGIC		0x54474C44
+#define SHINE_MAGIC			0x4E494853
 
 // [A]
 void ShowSavingWaitMessage(char *message, int height)
@@ -527,6 +532,9 @@ int SaveConfigData(char* buffer)
 	header->gEnableDlights = gEnableDlights;
 #endif
 
+	header->shineMagic = SHINE_MAGIC;
+	header->gCarShine = gCarShine;
+
 #ifndef PSX
 	extern int gFrameInterpolation;
 	header->interpMagic = INTERP_MAGIC;
@@ -588,6 +596,10 @@ int LoadConfigData(char* buffer)
 	if (header->dlightMagic == DLIGHT_MAGIC)
 		gEnableDlights = header->gEnableDlights != 0;
 #endif
+
+	// overrides config.ini once a choice has been saved
+	if (header->shineMagic == SHINE_MAGIC)
+		gCarShine = header->gCarShine != 0;
 
 #ifndef PSX
 	extern int gFrameInterpolation;

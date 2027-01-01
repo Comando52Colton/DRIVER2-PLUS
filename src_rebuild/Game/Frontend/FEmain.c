@@ -320,7 +320,7 @@ enum FEButtonAction
 #ifdef USE_EMBEDDED_FRONTEND_SCREENS
 #include "FEscreens.inc"
 #else
-PSXSCREEN PsxScreens[47];
+PSXSCREEN PsxScreens[48];
 #endif
 
 #define FE_OTSIZE 16
@@ -387,6 +387,7 @@ int InterpolationOnOffScreen(int bSetup);
 int SpeedometerScreen(int bSetup);
 int HoodCamScreen(int bSetup);
 int DynamicLightsScreen(int bSetup);
+int CarShineScreen(int bSetup);
 
 screenFunc fpUserFunctions[] = {
 	CentreScreen,
@@ -418,7 +419,8 @@ screenFunc fpUserFunctions[] = {
 	InterpolationOnOffScreen,	// [A] userFunctionNum 27
 	SpeedometerScreen,	// [A] userFunctionNum 28
 	HoodCamScreen,		// [A] userFunctionNum 29
-	DynamicLightsScreen	// [A] userFunctionNum 30
+	DynamicLightsScreen,	// [A] userFunctionNum 30
+	CarShineScreen		// [A] userFunctionNum 31
 };
 
 char* gfxNames[4] = {
@@ -895,9 +897,15 @@ static void SetupInvincibilityScreen()
 }
 
 #ifdef DYNAMIC_LIGHTING
-#define DISPLAY_BUTTONS	5
+#define DLIGHT_BUTTONS	5
 #else
-#define DISPLAY_BUTTONS	4
+#define DLIGHT_BUTTONS	4
+#endif
+
+#ifndef PSX
+#define DISPLAY_BUTTONS	(DLIGHT_BUTTONS + 1)	// car shine is last
+#else
+#define DISPLAY_BUTTONS	DLIGHT_BUTTONS
 #endif
 
 // [A] Display screen and the screens behind its buttons
@@ -922,6 +930,16 @@ static void SetupDisplayScreens()
 	PsxScreens[46].userFunctionNum = 30;	// DynamicLightsScreen
 	PsxScreens[46].buttons[0].var = FE_MAKEVAR(20, 1);
 	PsxScreens[46].buttons[1].var = FE_MAKEVAR(20, 0);
+#endif
+
+#ifndef PSX
+	SetListButton(&PsxScreens[42], DLIGHT_BUTTONS, FE_MAKEVAR(BTN_NEXT_SCREEN, 47), -1, G_LTXT(GTXT_CarShine));
+
+	// car shine on/off
+	PsxScreens[47] = PsxScreens[31];
+	PsxScreens[47].userFunctionNum = 31;	// CarShineScreen
+	PsxScreens[47].buttons[0].var = FE_MAKEVAR(21, 1);
+	PsxScreens[47].buttons[1].var = FE_MAKEVAR(21, 0);
 #endif
 
 	// speedometer: mph / kph / Off
@@ -1352,6 +1370,9 @@ void SetVariable(int var)
 			gEnableDlights = value;
 			break;
 #endif
+		case 21: // [A]
+			gCarShine = value;
+			break;
 #ifndef PSX
 		case 17: // [A]
 		{
@@ -4472,6 +4493,16 @@ int DynamicLightsScreen(int bSetup)
 		return 1;
 	}
 #endif
+	return 0;
+}
+
+int CarShineScreen(int bSetup)
+{
+	if (bSetup)
+	{
+		pCurrButton = pCurrScreen->buttons + (gCarShine ? 0 : 1);
+		return 1;
+	}
 	return 0;
 }
 

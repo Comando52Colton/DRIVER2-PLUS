@@ -278,6 +278,7 @@ enum MissionStrId
 #define GTXT_Bumper				120		// "Bumper"
 #define GTXT_Hood				121		// "Hood"
 #define GTXT_DynamicLights		122		// "Dynamic Lights"
+#define GTXT_CarShine			123		// "Car Shine"
 
 #define MISSION_NAMES_START			MTXT_MRedRiver
 #define MISSION_NAMES_COUNT			(MTXT_EscapeRio - MISSION_NAMES_START + 1)

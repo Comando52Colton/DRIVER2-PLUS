@@ -1370,8 +1370,8 @@ int gCarShine = 1;
 
 #ifndef PSX
 #define CAR_SHINE_STRENGTH	50		// Driver 1 value (undamaged car, out of 255)
-#define CAR_SHINE_FADE_NEAR	1000	// full strength up to this view depth
-#define CAR_SHINE_FADE_FAR	5500	// invisible from here
+#define CAR_SHINE_FADE_NEAR	5500	// full strength up to this view depth
+#define CAR_SHINE_FADE_FAR	10000	// invisible from here
 #define CAR_SHINE_MAX_POLYS	400
 
 // the texture is stored tiled 2x2 and addressed as 256x256, so one repeat of
@@ -1437,7 +1437,7 @@ static const u_int gCarShineExclude[4] =
 	(1 << 8) | (1 << 9) | (1 << 10) | (1 << 11),
 	// Havana: pickup with bed cover, flatbed, box truck, bus, VW van, rusty Mini
 	(1 << 4) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12),
-	// Vegas: ambulance, box truck, model 12
+	// Vegas: ambulance, box truck, blue truck
 	(1 << 9) | (1 << 10) | (1 << 12),
 	// Rio: bus, brown pickup with bed cover, fire truck, semi truck
 	(1 << 8) | (1 << 9) | (1 << 10) | (1 << 12),

@@ -322,6 +322,13 @@ void ToggleDynamicLights(int direction)
 }
 #endif
 
+#ifndef PSX
+void ToggleCarShine(int direction)
+{
+	gCarShine = !gCarShine;
+}
+#endif
+
 MENU_ITEM PauseOptionsItems[] =
 {
 	{ G_LTXT_ID(GTXT_SfxVolume), PAUSE_TYPE_SFXVOLUME | PAUSE_TYPE_DIRFUNC, 2u, (pauseFunc)&SfxVolume, MENU_QUIT_NONE, NULL },
@@ -331,6 +338,9 @@ MENU_ITEM PauseOptionsItems[] =
 	{ G_LTXT_ID(GTXT_InCarView), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleHoodCamera, MENU_QUIT_NONE, NULL },
 #ifdef DYNAMIC_LIGHTING
 	{ G_LTXT_ID(GTXT_DynamicLights), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleDynamicLights, MENU_QUIT_NONE, NULL },
+#endif
+#ifndef PSX
+	{ G_LTXT_ID(GTXT_CarShine), PAUSE_TYPE_VALUE | PAUSE_TYPE_FUNC | PAUSE_TYPE_DIRFUNC, 2u, ToggleCarShine, MENU_QUIT_NONE, NULL },
 #endif
 	{ NULL, PAUSE_TYPE_ENDITEMS, 0u, NULL, MENU_QUIT_NONE, NULL }
 };
@@ -1177,6 +1187,12 @@ void DrawVisibleMenus(void)
 			else if (pItem->func == (pauseFunc)&ToggleDynamicLights)
 			{
 				value = G_LTXT(gEnableDlights ? GTXT_On : GTXT_SpeedoOff);
+			}
+#endif
+#ifndef PSX
+			else if (pItem->func == (pauseFunc)&ToggleCarShine)
+			{
+				value = G_LTXT(gCarShine ? GTXT_On : GTXT_SpeedoOff);
 			}
 #endif
 			else if (pItem->func != (pauseFunc)&Speedometer)	// invincibility

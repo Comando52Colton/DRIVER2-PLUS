@@ -31,6 +31,7 @@ struct _pct
 
 #ifdef DYNAMIC_LIGHTING
 extern int gEnableDlights;
+extern int gCarShine;		// [A] defined in cars.c
 extern int gNumDlights;
 
 extern void AddDlight(VECTOR* position, CVECTOR* color, int radius);
