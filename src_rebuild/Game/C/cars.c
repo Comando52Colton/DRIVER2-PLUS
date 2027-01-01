@@ -20,6 +20,11 @@
 #include "glaunch.h"
 #include "ASM/rndrasm.h"
 
+#ifndef PSX
+#include "PsyX/PsyX_render.h"
+#include "../utils/targa.h"
+#endif
+
 extern int gInterpPass;
 
 struct plotCarGlobals
@@ -1360,6 +1365,223 @@ void ProcessPalletLump(char *lump_ptr, int lump_size)
 	}
 }
 
+// [A] Driver 1 style car shine
+int gCarShine = 1;
+
+#ifndef PSX
+#define CAR_SHINE_STRENGTH	50		// Driver 1 value (undamaged car, out of 255)
+#define CAR_SHINE_FADE_NEAR	1000	// full strength up to this view depth
+#define CAR_SHINE_FADE_FAR	5500	// invisible from here
+#define CAR_SHINE_MAX_POLYS	400
+
+// the texture is stored tiled 2x2 and addressed as 256x256, so one repeat of
+// it is 128 units and UVs can run past the edge to wrap
+#ifndef PSYX_TEX_DEPTH_TEST
+#error Update PsyCross: the car shine needs PSYX_TEX_DEPTH_TEST
+#endif
+
+#define CAR_SHINE_UV_SIZE	256
+#define CAR_SHINE_UV_TILE	128
+
+static TextureID gCarShineTexture = 0;
+
+// loads GFX\\HQ\\BIGSKY.tga the first time it is needed
+static int LoadCarShineTexture()
+{
+	static int tried = 0;
+	char namebuffer[64];
+	u_char* data;
+	u_char* rgba;
+	int width, height, bpp;
+	int x, y;
+
+	if (tried)
+		return gCarShineTexture != 0;
+
+	tried = 1;
+
+	sprintf(namebuffer, "%sGFX\\HQ\\BIGSKY.tga", gDataFolder);
+	FS_FixPathSlashes(namebuffer);
+
+	if (!LoadTGAImage(namebuffer, &data, width, height, bpp))
+		return 0;
+
+	if (bpp == 24 || bpp == 32)
+	{
+		rgba = (u_char*)malloc(width * height * 4 * 4);
+
+		for (y = 0; y < height * 2; y++)
+		{
+			for (x = 0; x < width * 2; x++)
+			{
+				u_char* dst = &rgba[(y * width * 2 + x) * 4];
+
+				memcpy(dst, &data[((y % height) * width + x % width) * (bpp / 8)], 3);
+				dst[3] = 255;
+			}
+		}
+
+		gCarShineTexture = GR_CreateRGBATexture(width * 2, height * 2, rgba);
+		free(rgba);
+	}
+
+	free(data);
+
+	return gCarShineTexture != 0;
+}
+
+// car models without shine, one bit per model number for each city
+static const u_int gCarShineExclude[4] =
+{
+	// Chicago: fire truck, armoured truck, school bus, semi truck
+	(1 << 8) | (1 << 9) | (1 << 10) | (1 << 11),
+	// Havana: pickup with bed cover, flatbed, box truck, bus, VW van, rusty Mini
+	(1 << 4) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12),
+	// Vegas: ambulance, box truck, model 12
+	(1 << 9) | (1 << 10) | (1 << 12),
+	// Rio: bus, brown pickup with bed cover, fire truck, semi truck
+	(1 << 8) | (1 << 9) | (1 << 10) | (1 << 12),
+};
+
+// draws an additive layer over the car body. Must be called while the car's
+// GTE rotation and translation are still set
+static void PlotCarShine(CAR_MODEL* car, CAR_DATA* cp, int depth, int detail)
+{
+	POLY_GT3* polys;
+	POLY_GT3* prim;
+	DR_PSYX_TEX* tex;
+	CAR_POLY* src;
+	MODEL* model;
+	SVECTOR* normals;
+	MATRIX* mat;
+	int i, j, numTris, damage, level, colour;
+	int Z, otz, nearest;
+	int offU, offV;
+
+	if (!gCarShine || car == NULL || depth >= CAR_SHINE_FADE_FAR || !LoadCarShineTexture())
+		return;
+
+	// ap.model is the resident slot, the exclusions are by model number
+	if (gCarShineExclude[GameLevel] & (1 << residentCarModels[cp->ap.model]))
+		return;
+
+	// the more dented the worst part of the car is, the weaker the shine
+	damage = 0;
+
+	for (i = 0; i < 6; i++)
+	{
+		if (cp->ap.damage[i] > damage)
+			damage = cp->ap.damage[i];
+	}
+
+	level = CAR_SHINE_STRENGTH - (damage >> 6);
+
+	if (depth > CAR_SHINE_FADE_NEAR)
+		level = level * (CAR_SHINE_FADE_FAR - depth) / (CAR_SHINE_FADE_FAR - CAR_SHINE_FADE_NEAR);
+
+	colour = level / 2;		// 128 is full brightness here
+
+	if (colour <= 0)
+		return;
+
+	// leave the effect out if the primitive buffer is getting full
+	if (current->primtab + PRIMTAB_SIZE - current->primptr < 0x10000)
+		return;
+
+	model = detail ? gCarCleanModelPtr[cp->ap.model] : gCarLowModelPtr[cp->ap.model];
+	normals = GET_MODEL_DATA(SVECTOR, model, point_normals);
+	mat = &cp->hd.drawCarMat;
+
+	// wraps around once every tile
+	offU = (-cp->hd.where.t[0] >> 8) & (CAR_SHINE_UV_TILE - 1);
+	offV = (cp->hd.where.t[2] >> 8) & (CAR_SHINE_UV_TILE - 1);
+
+	polys = prim = (POLY_GT3*)current->primptr;
+	nearest = OTSIZE;
+
+	src = car->pGT3;
+	numTris = MIN(car->numGT3, CAR_SHINE_MAX_POLYS);
+
+	for (i = 0; i < numTris; i++, src++)
+	{
+		u_char u[3], v[3];
+		u_int indices = src->vindices;
+
+		gte_ldv3(&car->vlist[indices & 0xff], &car->vlist[indices >> 8 & 0xff], &car->vlist[indices >> 16 & 0xff]);
+		gte_rtpt();
+		gte_nclip();
+		gte_stopz(&Z);
+		gte_avsz3();
+		gte_stotz(&otz);
+
+		if (Z <= -1 || otz <= 0)
+			continue;
+
+		gte_stsxy3(&prim->x0, &prim->x1, &prim->x2);
+
+		indices = src->nindices;
+
+		// texture coords follow the world facing of each point normal
+		for (j = 0; j < 3; j++)
+		{
+			SVECTOR* n = &normals[indices >> (j * 8) & 0xff];
+			int nx = (mat->m[0][0] * n->vx + mat->m[0][1] * n->vy + mat->m[0][2] * n->vz) >> 12;
+			int nz = (mat->m[2][0] * n->vx + mat->m[2][1] * n->vy + mat->m[2][2] * n->vz) >> 12;
+
+			nx = MAX(-4096, MIN(4096, nx));
+			nz = MAX(-4096, MIN(4096, nz));
+
+			u[j] = offU + (((4096 - nx) * (CAR_SHINE_UV_TILE / 4)) >> 12);
+			v[j] = offV + (((4096 - nz) * (CAR_SHINE_UV_TILE / 4)) >> 12);
+		}
+
+		setPolyGT3(prim);
+		setSemiTrans(prim, 1);
+		prim->tpage = getTPage(0, 1, 0, 0);		// additive
+		prim->clut = 0;
+
+		setRGB0(prim, colour, colour, colour);
+		setRGB1(prim, colour, colour, colour);
+		setRGB2(prim, colour, colour, colour);
+
+		setUV3(prim, u[0], v[0], u[1], v[1], u[2], v[2]);
+
+#if USE_PGXP && USE_EXTENDED_PRIM_POINTERS
+		// remember this triangle's precise vertices now, as addPrim is done later
+		setpgxpindex(prim, PGXP_GetIndex(1));
+#endif
+
+		nearest = MIN(nearest, otz >> 1);
+		prim++;
+	}
+
+	if (prim == polys)
+		return;
+
+	// all of the car's shine goes in one OT slot just in front of the body, so
+	// the texture is only switched once per car. Added in reverse draw order
+	OTTYPE* ot = current->ot + 4 + nearest - 1;
+	tex = (DR_PSYX_TEX*)prim;
+
+	SetPsyXTexture(&tex[0], 0, 0, 0);
+	addPrim(ot, &tex[0]);
+
+	while (polys < prim)
+	{
+		// not addPrim: that would replace the vertex index stored above
+		setaddr(polys, getaddr(ot));
+		setaddr(ot, polys);
+		polys++;
+	}
+
+	SetPsyXTexture(&tex[1], gCarShineTexture, CAR_SHINE_UV_SIZE, CAR_SHINE_UV_SIZE);
+	tex[1].code[1] |= PSYX_TEX_DEPTH_TEST;	// hide the parts behind the body
+	addPrim(ot, &tex[1]);
+
+	current->primptr = (char*)(tex + 2);
+}
+#endif
+
 // [D] [T]
 void DrawCarObject(CAR_MODEL* car, MATRIX* matrix, VECTOR* pos, int palette, CAR_DATA* cp, int detail)
 {
@@ -1388,6 +1610,10 @@ void DrawCarObject(CAR_MODEL* car, MATRIX* matrix, VECTOR* pos, int palette, CAR
 	gte_SetTransVector(&modelLocation);
 
 	plotNewCarModel(car, palette);
+
+#ifndef PSX
+	PlotCarShine(car, cp, pos->vz, detail);
+#endif
 }
 
 // [A] is this the car the current view is looking from with the hood camera
