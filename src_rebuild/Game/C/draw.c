@@ -753,10 +753,12 @@ struct DLIGHT
 
 extern DLIGHT gLights[MAX_DLIGHTS];
 
+// only rotates and moves the point. gte_rtps would give the same position, but also
+// projects it and uses up a place in PsyX's limited store of vertices
 static void WallViewPosition(SVECTOR* vert, SVECTOR* out)
 {
 	gte_ldv0(vert);
-	gte_rtps();
+	gte_rtv0tr();
 	gte_stsv(out);
 }
 
@@ -831,6 +833,9 @@ static int PlotBuildingPolyLit(SVECTOR* srcVerts, PL_POLYFT4* polys, int ptype, 
 	POLY_GT4* prim;
 	int nu, nv, u, w, i, Z;
 
+	if (gNumDlights == 0)
+		return 0;
+
 	// corners as they appear on screen: v0, v1, v3, v2
 	c[0] = &srcVerts[polys->v0];
 	c[1] = &srcVerts[polys->v1];
@@ -840,12 +845,9 @@ static int PlotBuildingPolyLit(SVECTOR* srcVerts, PL_POLYFT4* polys, int ptype, 
 	for (i = 0; i < 4; i++)
 		WallViewPosition(c[i], &view[i]);
 
+	// the caller's screen positions are still in the GTE
 	if (!IsWallInLight(view))
-	{
-		gte_ldv3(c[0], c[1], c[2]);
-		gte_rtpt();
 		return 0;
-	}
 
 	if (ptype == 23)
 	{

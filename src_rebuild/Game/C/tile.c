@@ -79,22 +79,22 @@ void Tile1x1Lit(MODEL* model)
 
 			SVECTOR tmpPos;
 			gte_ldv0(&srcVerts[polys->v0]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prims->r0);
 
 			gte_ldv0(&srcVerts[polys->v1]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prims->r1);
 
 			gte_ldv0(&srcVerts[polys->v3]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prims->r2);
 
 			gte_ldv0(&srcVerts[polys->v2]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prims->r3);
 
@@ -542,22 +542,22 @@ void drawMeshLit(MVERTEX(*VSP)[5][5], int m, int n, _pct* pc)
 
 			SVECTOR tmpPos;
 			gte_ldv0(&(*VSP)[index][0]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r0);
 
 			gte_ldv0(&(*VSP)[index][1]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r1);
 
 			gte_ldv0(&(*VSP)[index][2]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r2);
 
 			gte_ldv0(&(*VSP)[index][3]);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r3);
 

@@ -348,17 +348,17 @@ void plotCarPolyGT3Lit(int numTris, CAR_POLY* src, SVECTOR* vlist, SVECTOR* nlis
 
 			SVECTOR tmpPos;
 			gte_ldv0(v0);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r0);
 
 			gte_ldv0(v1);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r1);
 
 			gte_ldv0(v2);
-			gte_rtps();
+			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r2);
 
@@ -599,7 +599,7 @@ void DrawWheelObject(MODEL* model, SVECTOR* verts, int transparent, int wheelnum
 		SVECTOR viewPos;
 
 		gte_ldv0(&centre);
-		gte_rtps();
+		gte_rtv0tr();
 		gte_stsv(&viewPos);
 
 		GetDLightLevel(&viewPos, &bright);

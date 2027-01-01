@@ -630,9 +630,21 @@ void DisableDisplay(void)
 DB* MPlast[2];
 DB* MPcurrent[2];
 
+// [A] The store of precise vertex positions only holds 65535 of them, and was emptied once per frame.
+// Two player views (or a view and the mirror) could fill it, and the polygon at the point where it
+// starts over was drawn flat and on top of everything. Once a view is drawn its vertices aren't needed
+static void ResetVertexCache(void)
+{
+#if USE_PGXP
+	PGXP_ClearCache();
+#endif
+}
+
 // [A]
 void ClearCurrentDrawBuffers()
 {
+	ResetVertexCache();
+
 	ClearOTagR((u_long*)current->ot, OTSIZE);
 	current->primptr = current->primtab;
 }
@@ -645,6 +657,7 @@ void SwapDrawBuffers(void)
 	PutDispEnv(&current->disp);
 	PutDrawEnv(&current->draw);
 	DrawOTag((u_long*)(current->ot + OTSIZE-1));
+	ResetVertexCache();
 
 	if ((FrameCnt & 1) != 0)
 	{
@@ -675,6 +688,7 @@ void SwapDrawBuffers2(int player)
 
 	PutDrawEnv(&current->draw);
 	DrawOTag((u_long*)(current->ot + OTSIZE-1));
+	ResetVertexCache();
 
 	if (player == 1)
 	{
