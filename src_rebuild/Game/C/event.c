@@ -1035,6 +1035,83 @@ int OnBoat(VECTOR* pos, EVENT* ev, int* dist)
 #define EVENT_RADIUS 12000
 #endif
 
+// [A] Barriers that are in the level for the whole mission. They need no event trigger:
+// to add one, just add a line to its table
+struct BARRIER_POS
+{
+	int x, z;
+	short rotation;
+};
+
+// Beat the Train
+static const BARRIER_POS trainTunnelBarriers[] =
+{
+	// north tunnel
+	{ -58423, 819927, 0 },
+	{ -56268, 819941, 2048 },
+
+	// south tunnel
+	{ -58423, 808708, 0 },
+	{ -56268, 808722, 2048 },
+};
+
+// Destroy the Yard
+static const BARRIER_POS yardBarriers[] =
+{
+	// south west bridge
+	{ 153600, 780288, 1024 },
+
+	// north east bridge
+	{ 196103, 786465, 1024 },
+	{ 197125, 786465, 1024 },
+	{ 198147, 786465, 1024 },
+	{ 199169, 786465, 1024 },
+
+	// south west fence
+	{ 194626, 780439, 1024 },
+
+	// south east bridge
+	{ 195106, 779294, 0 },
+	{ 195106, 778272, 0 },
+	{ 195106, 777250, 0 },
+	{ 195106, 776228, 0 },
+	{ 195106, 775206, 0 },
+	{ 195106, 774184, 0 },
+	{ 195106, 773162, 0 },
+
+	// south east fence
+	{ 164325, 780237, 0 },
+
+	// north east fence
+	{ 187979, 786079, -860 },
+};
+
+#define NUM_TUNNEL_BARRIERS	(int)(sizeof(trainTunnelBarriers) / sizeof(trainTunnelBarriers[0]))
+#define NUM_YARD_BARRIERS	(int)(sizeof(yardBarriers) / sizeof(yardBarriers[0]))
+
+static void SetUpBarriers(EVENT* evt, const BARRIER_POS* pos, int count, int height, int model)
+{
+	for (int i = 0; i < count; i++)
+	{
+		evt[i].position.vx = pos[i].x;
+		evt[i].position.vy = height;
+		evt[i].position.vz = pos[i].z;
+		evt[i].rotation = pos[i].rotation;
+		evt[i].flags = 0x600;
+		evt[i].radius = 0;
+		evt[i].model = model;
+	}
+}
+
+// makes a mission event appear
+static void AddMissionEvent(EVENT* ev)
+{
+	ev->next = firstEvent->next;
+	firstEvent->next = ev;
+
+	VisibilityLists(VIS_ADD, ev - event);
+}
+
 // [D] [T] [A] long function, please debug more
 void SetUpEvents(int full)
 {
@@ -1044,7 +1121,7 @@ void SetUpEvents(int full)
 	EVENT* evt;
 
 	int detonatorModel;
-	int barrierModel;
+	int numBarriers;
 	int trainModel;
 
 	EVENT** e;
@@ -1055,6 +1132,7 @@ void SetUpEvents(int full)
 
 	firstEvent = NULL;
 	e = &firstEvent;
+	numBarriers = 0;
 
 	// Multiplayer level loaded?
 	if (!doSpooling)
@@ -1462,165 +1540,49 @@ void SetUpEvents(int full)
 		if (gCurrentMissionNumber == 22)
 		{
 			// Beat the Train
-			// North tunnel Barriers
-			evt[0].position.vx = -58423;
-			evt[0].position.vz = 819927;
-			evt[1].position.vx = -56268;
-			evt[1].position.vz = 819941;
-
-			// South tunnel Barriers
-			evt[2].position.vx = -58423;
-			evt[2].position.vz = 808708;
-			evt[3].position.vx = -56268;
-			evt[3].position.vz = 808722;
-
-			i = 0;
-			for (i = 0; i < 4; i++)
-			{
-				evt[i].radius = 0;
-				evt[i].flags = 0x600;
-				evt[i].position.vy = 717;
-
-				if (i == 1 || i == 3)
-					evt[i].rotation = 2048;
-				else
-					evt[i].rotation = 0;
-			}
-
-			if (full)
-			{
-				barrierModel = 710;
-
-				evt[0].model = barrierModel;
-				evt[1].model = barrierModel;
-				evt[2].model = barrierModel;
-				evt[3].model = barrierModel;
-			}
+			SetUpBarriers(evt, trainTunnelBarriers, numBarriers = NUM_TUNNEL_BARRIERS, 717, 710);
 
 			firstMissionEvent = &event[cEvents];
-			cEvents += 4;
+			cEvents += NUM_TUNNEL_BARRIERS;
 		}
 
 		if (gCurrentMissionNumber == 30)
 		{
 			// Destroy the yard
-			// South West Bridge Barrier
-			evt[0].position.vx = 153600;
-			evt[0].position.vz = 780288;
+			SetUpBarriers(evt, yardBarriers, numBarriers = NUM_YARD_BARRIERS, -17, 948);
 
-			// North East Bridge Barriers
-			evt[1].position.vx = 196103;
-			evt[1].position.vz = 786465;
+			// the detonators come after the barriers
+			evt += NUM_YARD_BARRIERS;
 
-			evt[2].position.vx = 197125;
-			evt[2].position.vz = 786465;
+			evt[0].position.vx = -12283;
+			evt[0].position.vy = -275;
+			evt[0].position.vz = 841243;
+			evt[0].rotation = 2048;
 
-			evt[3].position.vx = 198147;
-			evt[3].position.vz = 786465;
+			evt[1].position.vx = -13482;
+			evt[1].position.vy = -250;
+			evt[1].position.vz = 841184;
+			evt[1].rotation = 2048;
 
-			evt[4].position.vx = 199169;
-			evt[4].position.vz = 786465;
+			evt[2].position.vx = -14380;
+			evt[2].position.vy = -276;
+			evt[2].position.vz = 840579;
+			evt[2].rotation = 0;
 
-			// South West Fence Barrier
-			evt[5].position.vx = 194626;
-			evt[5].position.vz = 780439;
+			if (full)
+				detonatorModel = FindModelIdxWithName("DETONATOR");
 
-			// South East Bridge Barriers
-			evt[6].position.vx = 195106;
-			evt[6].position.vz = 779294;
-
-			evt[7].position.vx = 195106;
-			evt[7].position.vz = 778272;
-
-			evt[8].position.vx = 195106;
-			evt[8].position.vz = 777250;
-
-			evt[9].position.vx = 195106;
-			evt[9].position.vz = 776228;
-
-			evt[10].position.vx = 195106;
-			evt[10].position.vz = 775206;
-
-			evt[11].position.vx = 195106;
-			evt[11].position.vz = 774184;
-
-			evt[12].position.vx = 195106;
-			evt[12].position.vz = 773162;
-
-			// South East Fence Barrier
-			evt[13].position.vx = 164325;
-			evt[13].position.vz = 780237;
-
-			// North East Fence Barrier
-			evt[14].position.vx = 187979;
-			evt[14].position.vz = 786079;
-
-			// Detonators 
-			evt[15].position.vx = -12283;
-			evt[15].position.vy = -275;
-			evt[15].position.vz = 841243;
-
-			evt[16].position.vx = -13482;
-			evt[16].position.vy = -250;
-			evt[16].position.vz = 841184;
-
-			evt[17].position.vx = -14380;
-			evt[17].position.vy = -276;
-			evt[17].position.vz = 840579;
-
-			i = 0;
-			for (i = 0; i < 18; i++)
+			for (i = 0; i < 3; i++)
 			{
-				if (i == 17)
-					evt[i].rotation = 0;
-				else
-					evt[i].rotation = 2048;
-
 				evt[i].flags = 0x400;
 				evt[i].radius = 0;
 
-				if (i > -1 && i < 15)
-				{
-					evt[i].flags = 0x600;
-					evt[i].position.vy = -17;
-					evt[i].rotation = 1024;
-
-					if (i > 5 && i < 14)
-						evt[i].rotation = 0;
-
-					if (i == 14)
-						evt[i].rotation = -860;
-				}
-			}
-
-			if (full)
-			{
-				detonatorModel = FindModelIdxWithName("DETONATOR");
-				barrierModel = 948;
-
-				evt[0].model = barrierModel;
-				evt[1].model = barrierModel;
-				evt[2].model = barrierModel;
-				evt[3].model = barrierModel;
-				evt[4].model = barrierModel;
-				evt[5].model = barrierModel;
-				evt[6].model = barrierModel;
-				evt[7].model = barrierModel;
-				evt[8].model = barrierModel;
-				evt[9].model = barrierModel;
-				evt[10].model = barrierModel;
-				evt[11].model = barrierModel;
-				evt[12].model = barrierModel;
-				evt[13].model = barrierModel;
-				evt[14].model = barrierModel;
-
-				evt[15].model = detonatorModel;
-				evt[16].model = detonatorModel;
-				evt[17].model = detonatorModel;
+				if (full)
+					evt[i].model = detonatorModel;
 			}
 
 			firstMissionEvent = &event[cEvents];
-			cEvents += 18;
+			cEvents += NUM_YARD_BARRIERS + 3;
 		}
 	}
 	else if (GameLevel == 3)
@@ -1758,6 +1720,10 @@ void SetUpEvents(int full)
 	}
 
 	*e = NULL;
+
+	// [A] barriers are always there, without event triggers
+	for (i = 0; i < numBarriers; i++)
+		AddMissionEvent(&firstMissionEvent[i]);
 
 	if (full)
 		mallocptr += cEvents * sizeof(EVENT);
@@ -3888,66 +3854,47 @@ void TriggerDoor(FixedEvent* door, int* stage, int sound)
 		SetMSoundVar(1, &door->position);
 }
 
+#define MAX_EVENT_TRIGGERS 28	// [A] was 15, but mission 30 goes up to 27
+
 // [D] [T]
 VECTOR* TriggerEvent(int i)
 {
-	static int stage[15];
+	static int stage[MAX_EVENT_TRIGGERS];
 
 	EVENT* ev;
 	int loop;
-	int barriers;
 	VECTOR* pos;
 
 	pos = NULL;
 
 	if (i == -1) // initialize
 	{
-		for (loop = 0; loop < 15; loop++)
+		for (loop = 0; loop < MAX_EVENT_TRIGGERS; loop++)
 			stage[loop] = 0;
 
 		return NULL;
 	}
 
-	if (gCurrentMissionNumber == 22 && i > 9 && i < 14) // Vegas tunnel barriers
+	if ((gCurrentMissionNumber == 22 && i > 9 && i < 14) ||
+		(gCurrentMissionNumber == 30 && i > 9 && i < 25))
 	{
-		if (stage[i] == 0)
-		{
-			ev = &firstMissionEvent[i - 10];
-
-			ev->next = firstEvent->next;
-
-			firstEvent->next = ev;
-
-			VisibilityLists(VIS_ADD, ev - event);
-		}
+		// [A] barriers. They are always there now, so these triggers in the mission scripts do nothing
 	}
-	else if (gCurrentMissionNumber == 30 && i > 9 && i < 28) // Vegas detonator and barriers
+	else if (gCurrentMissionNumber == 30 && i > 24 && i < 28) // Vegas detonators
 	{
 		if (stage[i] == 0)
 		{
-				ev = &firstMissionEvent[i - 10];
+			AddMissionEvent(&firstMissionEvent[NUM_YARD_BARRIERS + i - 25]);
+			SetMSoundVar(i, NULL);
 
-				ev->next = firstEvent->next;
-
-				firstEvent->next = ev;
-
-				VisibilityLists(VIS_ADD, ev - event);
-				SetMSoundVar(i, NULL);
-
-				detonator.count++;
+			detonator.count++;
 		}
 	}
 	else if (gCurrentMissionNumber == 35 && i > 0 && i < 4) // Rio detonators
 	{
 		if (stage[i] == 0)
 		{
-			ev = &firstMissionEvent[i - 1];
-
-			ev->next = firstEvent->next;
-
-			firstEvent->next = ev;
-
-			VisibilityLists(VIS_ADD, ev - event);
+			AddMissionEvent(&firstMissionEvent[i - 1]);
 			SetMSoundVar(i, NULL);
 
 			detonator.count++;
@@ -3957,12 +3904,7 @@ VECTOR* TriggerEvent(int i)
 	{
 		if (stage[i] == 0)
 		{
-			ev = &firstMissionEvent[i - 10];
-
-			ev->next = firstEvent->next;
-			firstEvent->next = ev;
-
-			VisibilityLists(VIS_ADD, ev - event);
+			AddMissionEvent(&firstMissionEvent[i - 10]);
 			SetMSoundVar(i, NULL);
 		}
 	}
@@ -4232,7 +4174,7 @@ VECTOR* TriggerEvent(int i)
 		}
 	}
 
-	if (i < 10)
+	if (i < MAX_EVENT_TRIGGERS)
 		stage[i]++;
 
 	return pos;
@@ -4484,13 +4426,13 @@ int DetonatorTimer(void)
 		if (detonator.timer - 141U < 19)
 		{
 			ScreenShake(detonator.timer - 140, &rememberCameraAngle);
-			Setup_Smoke(&firstMissionEvent[15].position, 100, 500, SMOKE_BLACK, 0, &dummy, 0);
+			Setup_Smoke(&firstMissionEvent[NUM_YARD_BARRIERS].position, 100, 500, SMOKE_BLACK, 0, &dummy, 0);
 		}
 		else
 		{
 			if (detonator.timer == 167)
 			{
-				ev = &firstMissionEvent[16];
+				ev = &firstMissionEvent[NUM_YARD_BARRIERS + 1];
 				ev++;
 			}
 			else
@@ -4500,7 +4442,7 @@ int DetonatorTimer(void)
 					if (detonator.timer == 0)
 					{
 						cnt = detonator.count - 1;
-						ev = &firstMissionEvent[15];
+						ev = &firstMissionEvent[NUM_YARD_BARRIERS];
 
 						if (detonator.count < 3)
 						{
@@ -4523,7 +4465,7 @@ int DetonatorTimer(void)
 					else if (detonator.timer == 160)
 					{
 						{
-							AddExplosion(firstMissionEvent[16].position, HEY_MOMMA);
+							AddExplosion(firstMissionEvent[NUM_YARD_BARRIERS + 1].position, HEY_MOMMA);
 						}
 					}
 
@@ -4531,7 +4473,7 @@ int DetonatorTimer(void)
 					return 1;
 				}
 
-				ev = &firstMissionEvent[15];
+				ev = &firstMissionEvent[NUM_YARD_BARRIERS];
 
 				if (detonator.timer == 180)
 				{
