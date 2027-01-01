@@ -1,4 +1,8 @@
 #include "driver2.h"
+
+#ifndef PSX
+#include <math.h>
+#endif
 #include "main.h"
 
 #include "ASM/rndrasm.h"
@@ -1823,6 +1827,80 @@ extern "C" DISPENV activeDispEnv;
 int gDrawingMirror = 0;
 int gMirrorAnimateCars = 0;
 
+struct MIRROR_TILT
+{
+	float pitch, roll;	// 4096 = full turn
+	int carId;
+	int frame;			// when it was last updated
+	int midFrame;		// when the in-between frame was last drawn
+};
+
+static MIRROR_TILT mirrorTilt = { 0.0f, 0.0f, -1, -1, -1 };
+
+static float MirrorAngleDiff(float a, float b)
+{
+	float d = fmodf(a - b + 2048.0f, 4096.0f);
+
+	return d < 0.0f ? d + 2048.0f : d - 2048.0f;
+}
+
+// Gets the tilt of the car for the mirror. Small changes are followed slowly so gear changes
+// don't shake the view, big ones quickly, and a car that is tipping over is followed exactly
+static void UpdateMirrorTilt(const MATRIX* where, int carId, int midFrame, int paused)
+{
+	const float scale = 4096.0f / 6.2831853f;
+	const float fx = where->m[0][2], fy = where->m[1][2], fz = where->m[2][2];
+	const float pitch = atan2f(fy, sqrtf(fx * fx + fz * fz)) * scale;
+	const float roll = atan2f(-where->m[1][0], where->m[1][1]) * scale;
+
+	if (midFrame)
+		mirrorTilt.midFrame = FrameCnt;
+
+	if (mirrorTilt.carId != carId || FrameCnt - mirrorTilt.frame > 1 || FrameCnt < mirrorTilt.frame)
+	{
+		mirrorTilt.pitch = pitch;
+		mirrorTilt.roll = roll;
+	}
+	else if (!paused)
+	{
+		const float dPitch = MirrorAngleDiff(pitch, mirrorTilt.pitch);
+		const float dRoll = MirrorAngleDiff(roll, mirrorTilt.roll);
+		const float change = fmaxf(fabsf(dPitch), fabsf(dRoll));
+		const float tipping = (3700 - where->m[1][1]) / 800.0f;		// from 25 to 45 degrees
+
+		float follow = 0.12f + fminf(change / 150.0f, 1.0f) * 0.5f;
+		follow = fminf(fmaxf(follow, tipping), 1.0f);	// MIN and MAX are for whole numbers
+
+		// two frames are drawn per step with interpolation, so go half way in each
+		if (mirrorTilt.midFrame == FrameCnt)
+			follow = 1.0f - sqrtf(1.0f - follow);
+
+		mirrorTilt.pitch += dPitch * follow;
+		mirrorTilt.roll += dRoll * follow;
+	}
+
+	mirrorTilt.carId = carId;
+	mirrorTilt.frame = FrameCnt;
+}
+
+// BuildWorldMatrix, but leaning around the direction of view
+static void BuildMirrorMatrix(int pitch, int yaw, int roll)
+{
+	MATRIX view, face;
+
+	InitMatrix(view);
+	_RotMatrixY(&view, yaw);
+	_RotMatrixX(&view, pitch);
+	_RotMatrixZ(&view, roll);
+
+	MulMatrix0(&aspect, &view, &inv_camera_matrix);
+	InvertMatrix(&inv_camera_matrix, &camera_matrix);
+
+	InitMatrix(face);
+	_RotMatrixY(&face, -yaw);
+	MulMatrix0(&inv_camera_matrix, &face, &face_camera);
+}
+
 // Rear view mirror: draws the world behind the player's car into a strip at the top of the screen.
 // Call after the main view has been sent to PsyX, while 'current' is empty. Leaves it empty.
 static void DrawRearViewMirror(void)
@@ -1862,11 +1940,22 @@ static void DrawRearViewMirror(void)
 	// only the low 12 bits count: the main view uses +0 and +2048, so stay clear of both
 	ObjectDrawnValue = FrameCnt + (oldInterp ? 3072 : 1024);
 
-	camera_position.vx = cp->hd.where.t[0];
-	camera_position.vy = -cp->hd.where.t[1] - cameraHeight;
-	camera_position.vz = cp->hd.where.t[2];
+	// fixed to the car, but kept above the road when it's on its roof
+	{
+		int height = cp->hd.where.t[1] + FIXEDH(cp->hd.where.m[1][1] * cameraHeight);
 
-	camera_angle.vx = 0;
+		if (cp->hd.where.m[1][1] < 2048)
+			height = MAX(height, MapHeight((VECTOR*)cp->hd.where.t) + 60);
+
+		camera_position.vx = cp->hd.where.t[0] + FIXEDH(cp->hd.where.m[0][1] * cameraHeight);
+		camera_position.vy = -height;
+		camera_position.vz = cp->hd.where.t[2] + FIXEDH(cp->hd.where.m[2][1] * cameraHeight);
+	}
+
+	// the in-between frame is drawn with the pause flag set too
+	UpdateMirrorTilt(&cp->hd.where, carId, oldInterp, oldPause && !oldInterp);
+
+	camera_angle.vx = (int)mirrorTilt.pitch & 4095;
 	// take the heading from the matrix, which is interpolated (hd.direction isn't)
 	camera_angle.vy = (2048 - ratan2(cp->hd.where.m[0][2], cp->hd.where.m[2][2])) & 4095;	// backwards
 	camera_angle.vz = 0;
@@ -1875,7 +1964,7 @@ static void DrawRearViewMirror(void)
 	SetGeomScreen(scr_z = zoom);
 	FrAng = 400;
 
-	BuildWorldMatrix();
+	BuildMirrorMatrix(camera_angle.vx, camera_angle.vy, (int)mirrorTilt.roll);
 	Set_Inv_CameraMatrix();
 	SetCameraVector();
 
