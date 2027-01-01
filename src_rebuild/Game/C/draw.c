@@ -161,6 +161,12 @@ void addSubdivSpriteShadow(POLYFT4* src, SVECTOR* verts, int z)
 	plotContext.ot -= 28;
 }
 
+#ifdef DYNAMIC_LIGHTING
+// [A] in tile.c
+extern void Tile1x1Lit(MODEL* model);
+extern void drawMeshLit(MVERTEX(*VSP)[5][5], int m, int n, _pct* pc);
+#endif
+
 // [D] [T] [A]
 void DrawSprites(PACKED_CELL_OBJECT** sprites, int numFound)
 {
@@ -225,6 +231,7 @@ void DrawSprites(PACKED_CELL_OBJECT** sprites, int numFound)
 	while (numFound--)
 	{
 		int modelnumber;
+		int lit = 0;	// [A] does it catch dynamic lights
 		pco = *list;
 		list++;
 
@@ -238,6 +245,11 @@ void DrawSprites(PACKED_CELL_OBJECT** sprites, int numFound)
 		else
 		{
 			plotContext.colour = spriteColour;
+
+#ifdef DYNAMIC_LIGHTING
+			// the ones above glow by themselves
+			lit = gEnableDlights && gNumDlights > 0;
+#endif
 		}
 
 		plotContext.scribble[0] = pco->pos.vx;
@@ -276,7 +288,13 @@ void DrawSprites(PACKED_CELL_OBJECT** sprites, int numFound)
 				subdiVerts.verts[0][3].uv.val = *(ushort*)&src->uv2;
 
 				makeMesh((MVERTEX(*)[5][5])subdiVerts.verts, 4, 4);
-				drawMesh((MVERTEX(*)[5][5])subdiVerts.verts, 4, 4, &plotContext);
+
+#ifdef DYNAMIC_LIGHTING
+				if (lit)
+					drawMeshLit((MVERTEX(*)[5][5])subdiVerts.verts, 4, 4, &plotContext);
+				else
+#endif
+					drawMesh((MVERTEX(*)[5][5])subdiVerts.verts, 4, 4, &plotContext);
 
 				src++;
 			}
@@ -287,7 +305,12 @@ void DrawSprites(PACKED_CELL_OBJECT** sprites, int numFound)
 		{
 			plotContext.ot -= 133;
 
-			Tile1x1(model);
+#ifdef DYNAMIC_LIGHTING
+			if (lit)
+				Tile1x1Lit(model);
+			else
+#endif
+				Tile1x1(model);
 
 			plotContext.ot += 133;
 		}
@@ -713,7 +736,10 @@ void ConvertPolygonTypes(MODEL* model, _pct* pc)
 
 #ifdef DYNAMIC_LIGHTING
 
-#define WALL_LIGHT_BOOST		4		// walls take this many times the light the ground does
+// how much of the light the ground gets is put on walls, in quarters (4 = the same as the ground).
+// Night textures are darkened so they need more, dawn and dusk ones are almost as bright as day
+#define WALL_LIGHT_BOOST_NIGHT	16
+#define WALL_LIGHT_BOOST_DUSK	4
 #define WALL_LIT_CELL_SIZE		500		// aimed size of one lit piece of a wall
 #define WALL_LIT_MAX_CELLS		5		// per side
 #define WALL_LIT_PRIM_RESERVE	70000	// stop cutting walls up when the primitive buffer gets this low
@@ -769,6 +795,7 @@ static int IsWallInLight(SVECTOR* p)
 static u_int BoostWallLight(u_int base, u_int lit)
 {
 	u_int out = lit & 0xFF000000;
+	int boost = gTimeOfDay == TIME_NIGHT ? WALL_LIGHT_BOOST_NIGHT : WALL_LIGHT_BOOST_DUSK;
 	int shift;
 
 	for (shift = 0; shift < 24; shift += 8)
@@ -776,7 +803,7 @@ static u_int BoostWallLight(u_int base, u_int lit)
 		int b = base >> shift & 255;
 		int l = lit >> shift & 255;
 
-		out |= MIN(b + (l - b) * WALL_LIGHT_BOOST, 255) << shift;
+		out |= MIN(b + (l - b) * boost / 4, 255) << shift;
 	}
 
 	return out;
