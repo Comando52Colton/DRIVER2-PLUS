@@ -2997,16 +2997,16 @@ void DrawFerrisWheel(MATRIX* matrix, VECTOR* pos)
 	if (chicagoDoor[2].model == -1)
 		return;
 
-	RenderModel(modelpointers[chicagoDoor[2].model], matrix, pos, 0, PLOT_NO_CULL, 1, 0);
+	RenderModel(modelpointers[chicagoDoor[2].model], matrix, pos, 0, PLOT_NO_CULL | PLOT_DLIGHT, 1, 0);
 
 	if (chicagoDoor[2].model != -1)
-		RenderModel(modelpointers[chicagoDoor[2].initialRotation], NULL, NULL, 0, 0, 1, 0);
+		RenderModel(modelpointers[chicagoDoor[2].initialRotation], NULL, NULL, 0, PLOT_DLIGHT, 1, 0);
 
 	matrix->m[0][0] = -matrix->m[0][0];
 	matrix->m[1][0] = -matrix->m[1][0];
 	matrix->m[2][0] = -matrix->m[2][0];
 
-	RenderModel(modelpointers[chicagoDoor[2].model], matrix, pos, 0, PLOT_NO_CULL, 1, 0);
+	RenderModel(modelpointers[chicagoDoor[2].model], matrix, pos, 0, PLOT_NO_CULL | PLOT_DLIGHT, 1, 0);
 
 	if (chicagoDoor[2].minSpeed == -1)
 		return;
@@ -3040,14 +3040,14 @@ void DrawFerrisWheel(MATRIX* matrix, VECTOR* pos)
 		carPos.vz = pos->vz + offset.vz;
 		gte_SetTransVector(&carPos);
 
-		RenderModel(model, NULL, NULL, 0, 0, 1, 0);
+		RenderModel(model, NULL, NULL, 0, PLOT_DLIGHT, 1, 0);
 
 		carPos.vx = pos->vx - offset.vx;
 		carPos.vy = pos->vy - offset.vy;
 		carPos.vz = pos->vz - offset.vz;
 		gte_SetTransVector(&carPos);
 
-		RenderModel(model, NULL, NULL, 0, 0, 1, 0);
+		RenderModel(model, NULL, NULL, 0, PLOT_DLIGHT, 1, 0);
 		rotation += 410;
 	}
 }
@@ -3498,7 +3498,7 @@ void DrawEvents(int camera)
 
 										DrawRotor(ev->position, &matrix);
 
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, 0, 1, 0);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, 0);
 
 										pos.vx = ev->position.vx - camera_position.vx;
 										pos.vy = -camera_position.vy - ev->position.vy;
@@ -3517,7 +3517,7 @@ void DrawEvents(int camera)
 										matrix.m[2][2] = matrix.m[2][2] * 5 >> 2;
 
 										_RotMatrixY(&matrix, 2813);
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, 0, 1, 0);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, 0);
 									}
 								}
 
@@ -3554,7 +3554,7 @@ void DrawEvents(int camera)
 									if ((ev->flags & 0xcc0U) == 0x440)
 										DrawFerrisWheel(&matrix, &pos);
 									else
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, 0, 1, ev->rotation >> 6);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, ev->rotation >> 6);
 								}
 
 								if (ev->flags & 0x800)

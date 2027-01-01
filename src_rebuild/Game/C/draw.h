@@ -8,6 +8,7 @@ enum PlotFlags
 	PLOT_NO_CULL = (1 << 2),
 	PLOT_NO_SHADE = (1 << 3),
 	PLOT_CUSTOM_PALETTE = (1 << 4),
+	PLOT_DLIGHT = (1 << 5),			// [A] lit by dynamic lights, like buildings
 };
 
 // Primitive plot context used in scratchpad

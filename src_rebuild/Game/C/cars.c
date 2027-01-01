@@ -591,6 +591,22 @@ void DrawWheelObject(MODEL* model, SVECTOR* verts, int transparent, int wheelnum
 		}
 	}
 
+#ifdef DYNAMIC_LIGHTING
+	// one light sample from the middle of the wheel, they are too small to need more
+	if (gEnableDlights)
+	{
+		SVECTOR centre = { 0, 0, 0, 0 };
+		SVECTOR viewPos;
+
+		gte_ldv0(&centre);
+		gte_rtps();
+		gte_stsv(&viewPos);
+
+		GetDLightLevel(&viewPos, &bright);
+		dim = (bright & 0xfcfcfcU) >> 2 | 0x2c000000;
+	}
+#endif
+
 	i = model->num_polys;
 
 	while (i-- != -1)
@@ -1987,7 +2003,7 @@ static int IsCarSirenOn(CAR_DATA* cp)
 	return 0;
 }
 
-// Light cast by car lamps onto the world. Has to run before the map is drawn.
+// Light cast by car lamps onto the world. Has to run before the events and the map are drawn.
 void AddCarDynamicLights(void)
 {
 	int i;

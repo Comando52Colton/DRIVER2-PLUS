@@ -1882,6 +1882,11 @@ static void DrawRearViewMirror(void)
 	setupYet = 0;
 	SetupDrawMapPSX();
 
+#ifdef DYNAMIC_LIGHTING
+	// before the events, so they are lit as well
+	AddCarDynamicLights();
+#endif
+
 	PrepareMirrorEvents();
 	DrawEvents(1);
 
@@ -1893,10 +1898,6 @@ static void DrawRearViewMirror(void)
 	DrawEvents(0);
 
 	RestoreMirrorEvents();
-
-#ifdef DYNAMIC_LIGHTING
-	AddCarDynamicLights();
-#endif
 
 	if (Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue))
 		DrawSkyDome();
@@ -2794,6 +2795,11 @@ void RenderGame2(int view)
 	DisplayMissionTitle();
 	DrawInGameCutscene();
 
+#ifdef DYNAMIC_LIGHTING
+	// before the events, so they are lit as well
+	AddCarDynamicLights();
+#endif
+
 	// draw events from level itself
 	DrawEvents(1);
 
@@ -2888,10 +2894,6 @@ void RenderGame2(int view)
 		addPrim(current->ot + 8, null);
 		current->primptr += sizeof(POLY_FT3);
 	}
-
-#ifdef DYNAMIC_LIGHTING
-	AddCarDynamicLights();
-#endif
 
 	// Steven Adams and Andreas Tawn of Havana team
 	notInDreaAndStevesEvilLair = Havana3DOcclusion(DrawMapPSX, (int*)&ObjectDrawnValue);

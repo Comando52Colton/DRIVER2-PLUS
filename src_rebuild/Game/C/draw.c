@@ -682,7 +682,9 @@ void ConvertPolygonTypes(MODEL* model, _pct* pc)
 		ptype = polys->id & 31;
 
 		// convert poly types
-		if ((ptype & 1) == 0 && ptype != 8) // is FT3 triangle?
+		// [A] only the textured triangles. This used to take in every even type, but the untextured ones
+		// are shorter, so writing uv3 changed the texture of the polygon after them (ends of the Vegas train)
+		if (ptype == 4 || ptype == 10 || ptype == 20 || ptype == 22) // is FT3 or GT3 triangle?
 		{
 			temp = polys->uv2.v;
 			polys->uv3.u = polys->uv2.u;
@@ -1347,6 +1349,15 @@ void PlotModelSubdivNxN(MODEL* model, int rot, _pct* pc, int n)
 
 			if ((pc->flags & PLOT_CUSTOM_PALETTE) == 0) // [A] custom palette flag - for pedestrian heads
 				pc->clut = (*pc->ptexture_cluts)[polys->texture_set][polys->texture_id];
+
+#ifdef DYNAMIC_LIGHTING
+			if (gEnableDlights && (pc->flags & PLOT_DLIGHT) && PlotBuildingPolyLit(srcVerts, polys, ptype, pc))
+			{
+				polys = (PL_POLYFT4*)((char*)polys + pc->polySizes[ptype]);
+				i--;
+				continue;
+			}
+#endif
 
 			minZ = pc->scribble[2];
 			if (pc->scribble[1] < minZ)
