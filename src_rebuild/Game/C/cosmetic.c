@@ -101,6 +101,7 @@ void LoadCosmetics(int level)
 
 #define REVERSELIGHT_SIZE		14
 #define INDICATORLIGHT_SIZE		20
+#define INDICATOR_FRONT_GREEN	160		// [A] front turn signal colour: 0 = red, 255 = yellow
 #define BRAKELIGHT_SIZE			17
 #define HEADLIGHT_SIZE			18
 #define BACKLIGHT_SIZE			17
@@ -166,6 +167,7 @@ void AddIndicatorLight(CAR_DATA *cp, int Type)
 	CAR_COSMETICS *car_cos;
 	char *life2;
 	CVECTOR col;
+	CVECTOR frontCol;
 	SVECTOR vfrnt;
 	SVECTOR vback;
 
@@ -183,6 +185,11 @@ void AddIndicatorLight(CAR_DATA *cp, int Type)
 	col.r = brightness;
 	col.g = 0;
 	col.b = 0;
+
+	// [A] amber at the front, red at the back
+	frontCol.r = brightness;
+	frontCol.g = brightness * INDICATOR_FRONT_GREEN / 255;
+	frontCol.b = 0;
 
 	if (pauseflag == 0)
 		*life += 8;
@@ -211,7 +218,7 @@ void AddIndicatorLight(CAR_DATA *cp, int Type)
 
 		if (cp->ap.damage[0] < 500) 
 		{
-			ShowCarlight(&vfrnt, cp, &col, INDICATORLIGHT_SIZE, INDICATORLIGHT_SIZE * 4, &light_texture, 1);
+			ShowCarlight(&vfrnt, cp, &frontCol, INDICATORLIGHT_SIZE, INDICATORLIGHT_SIZE * 4, &light_texture, 1);
 		}
 	}
 
@@ -228,7 +235,7 @@ void AddIndicatorLight(CAR_DATA *cp, int Type)
 		if (cp->ap.damage[1] < 500) 
 		{
 			vfrnt.vx = car_cos->cog.vx * 2 - vfrnt.vx;
-			ShowCarlight(&vfrnt, cp, &col, INDICATORLIGHT_SIZE, INDICATORLIGHT_SIZE * 4, &light_texture, 1);
+			ShowCarlight(&vfrnt, cp, &frontCol, INDICATORLIGHT_SIZE, INDICATORLIGHT_SIZE * 4, &light_texture, 1);
 		}
 	}
 }
