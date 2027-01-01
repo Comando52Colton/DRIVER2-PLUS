@@ -1643,11 +1643,15 @@ void State_GameLoop(void* param)
 
 #ifndef PSX
 
+#define MAX_INTERP_VIEWS 2		// one for each player's part of the screen
+
 struct INTERP_CAMERA
 {
 	VECTOR position;
 	SVECTOR angle;
 	MATRIX view, inverse, face;
+	int zoom, detailDistance;
+	int playerType;		// in a car or on foot
 };
 
 struct INTERP_CAR
@@ -1666,8 +1670,8 @@ struct INTERP_PED
 struct INTERP_STATE
 {
 	int frame;
-	int playerType;		// in a car or on foot
-	INTERP_CAMERA camera;
+	int numViews;
+	INTERP_CAMERA camera[MAX_INTERP_VIEWS];
 	INTERP_CAR cars[MAX_CARS];
 	INTERP_PED peds[MAX_PEDESTRIANS];
 	int numPeds;
@@ -1676,16 +1680,23 @@ struct INTERP_STATE
 static INTERP_STATE interpPrev = { -1 };
 static INTERP_STATE interpCurr = { -1 };
 
-static void Interp_Capture(INTERP_STATE* s)
+static void Interp_CaptureCamera(INTERP_CAMERA* c, int view)
+{
+	c->position = camera_position;
+	c->angle = camera_angle;
+	c->view = camera_matrix;
+	c->inverse = inv_camera_matrix;
+	c->face = face_camera;
+	c->zoom = scr_z;
+	c->detailDistance = switch_detail_distance;
+	c->playerType = player[view].playerType;
+}
+
+// everything that is the same for all players
+static void Interp_Capture(INTERP_STATE* s, int numViews)
 {
 	s->frame = FrameCnt;
-	s->playerType = player[0].playerType;
-
-	s->camera.position = camera_position;
-	s->camera.angle = camera_angle;
-	s->camera.view = camera_matrix;
-	s->camera.inverse = inv_camera_matrix;
-	s->camera.face = face_camera;
+	s->numViews = numViews;
 
 	for (int i = 0; i < MAX_CARS; i++)
 	{
@@ -1735,11 +1746,22 @@ static int Interp_IsCameraCut(const INTERP_CAMERA* a, const INTERP_CAMERA* b)
 		ABS(DIFF_ANGLES(a->angle.vy, b->angle.vy)) >= 512;
 }
 
-// move the drawable state half way back towards the previous tick
-static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
+static void Interp_SetCamera(const INTERP_CAMERA* c)
 {
-	const INTERP_CAMERA* ca = &a->camera;
-	const INTERP_CAMERA* cb = &b->camera;
+	camera_position = c->position;
+	camera_angle = c->angle;
+	camera_matrix = c->view;
+	inv_camera_matrix = c->inverse;
+	face_camera = c->face;
+
+	// each player can have a different zoom
+	SetGeomScreen(scr_z = c->zoom);
+	switch_detail_distance = c->detailDistance;
+}
+
+static void Interp_ApplyCamera(const INTERP_CAMERA* ca, const INTERP_CAMERA* cb)
+{
+	Interp_SetCamera(cb);
 
 	camera_position.vx = (ca->position.vx + cb->position.vx) / 2;
 	camera_position.vy = (ca->position.vy + cb->position.vy) / 2;
@@ -1752,8 +1774,11 @@ static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
 	Interp_HalfMatrix(&camera_matrix, &ca->view, &cb->view);
 	Interp_HalfMatrix(&inv_camera_matrix, &ca->inverse, &cb->inverse);
 	Interp_HalfMatrix(&face_camera, &ca->face, &cb->face);
+}
 
-
+// move cars and peds half way back towards the previous tick, or all the way with 'hold'
+static void Interp_ApplyWorld(const INTERP_STATE* a, const INTERP_STATE* b, int hold)
+{
 	for (int i = 0; i < MAX_CARS; i++)
 	{
 		const INTERP_CAR* pa = &a->cars[i];
@@ -1765,8 +1790,8 @@ static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
 		if (Interp_IsJump(pb->where.t[0] - pa->where.t[0], pb->where.t[1] - pa->where.t[1], pb->where.t[2] - pa->where.t[2]))
 			continue;
 
-		Interp_HalfMatrix(&car_data[i].hd.where, &pa->where, &pb->where);
-		Interp_HalfMatrix(&car_data[i].hd.drawCarMat, &pa->draw, &pb->draw);
+		Interp_HalfMatrix(&car_data[i].hd.where, &pa->where, hold ? &pa->where : &pb->where);
+		Interp_HalfMatrix(&car_data[i].hd.drawCarMat, &pa->draw, hold ? &pa->draw : &pb->draw);
 	}
 
 	for (int i = 0; i < b->numPeds; i++)
@@ -1782,29 +1807,20 @@ static void Interp_Apply(const INTERP_STATE* a, const INTERP_STATE* b)
 
 			if (!Interp_IsJump(pb->position.vx - pa->position.vx, pb->position.vy - pa->position.vy, pb->position.vz - pa->position.vz))
 			{
-				pb->ped->position.vx = (pa->position.vx + pb->position.vx) / 2;
-				pb->ped->position.vy = (pa->position.vy + pb->position.vy) / 2;
-				pb->ped->position.vz = (pa->position.vz + pb->position.vz) / 2;
-				pb->ped->dir.vy = Interp_HalfAngle(pa->dir.vy, pb->dir.vy);
+				const INTERP_PED* to = hold ? pa : pb;
+
+				pb->ped->position.vx = (pa->position.vx + to->position.vx) / 2;
+				pb->ped->position.vy = (pa->position.vy + to->position.vy) / 2;
+				pb->ped->position.vz = (pa->position.vz + to->position.vz) / 2;
+				pb->ped->dir.vy = Interp_HalfAngle(pa->dir.vy, to->dir.vy);
 			}
 			break;
 		}
 	}
 }
 
-static void Interp_SetCamera(const INTERP_CAMERA* c)
+static void Interp_RestoreWorld(const INTERP_STATE* s)
 {
-	camera_position = c->position;
-	camera_angle = c->angle;
-	camera_matrix = c->view;
-	inv_camera_matrix = c->inverse;
-	face_camera = c->face;
-}
-
-static void Interp_Restore(const INTERP_STATE* s)
-{
-	Interp_SetCamera(&s->camera);
-
 	for (int i = 0; i < MAX_CARS; i++)
 	{
 		car_data[i].hd.where = s->cars[i].where;
@@ -1822,6 +1838,10 @@ static void Interp_Restore(const INTERP_STATE* s)
 extern void Interp_CaptureEvents(void);
 extern void Interp_ApplyEvents(void);
 extern void Interp_RestoreEvents(void);
+
+// in system.c: split-screen buffers, one for each player
+extern DB* MPlast[2];
+extern DB* MPcurrent[2];
 
 extern "C" DISPENV activeDispEnv;
 int gDrawingMirror = 0;
@@ -2121,33 +2141,53 @@ static void Interp_DrawMidFrame(void)
 	if (!gFrameInterpolation || pauseflag || FastForward || FadingScreen || FrameCnt <= 5)
 		return;
 
-	// place the camera exactly once per tick, as without interpolation
-	CurrentPlayerView = 0;
-	InitCamera(&player[0]);
+	const int numViews = (NumPlayers == 1 || NoPlayerControl) ? 1 : NumPlayers;
+
+	if (numViews > MAX_INTERP_VIEWS)
+		return;
+
+	// place each camera exactly once per tick, as without interpolation
+	for (int i = 0; i < numViews; i++)
+	{
+		CurrentPlayerView = i;
+		InitCamera(&player[i]);
+		Interp_CaptureCamera(&interpCurr.camera[i], i);
+	}
+
 	gCameraReady = 1;
 
-	Interp_Capture(&interpCurr);
+	Interp_Capture(&interpCurr, numViews);
 	Interp_CaptureEvents();
 
-	if (interpPrev.frame == FrameCnt - 1 && Interp_IsCameraCut(&interpPrev.camera, &interpCurr.camera))
+	const int canBlend = interpPrev.frame == FrameCnt - 1 && interpPrev.numViews == numViews;
+	int isCut[MAX_INTERP_VIEWS];
+	int numCuts = 0;
+
+	for (int i = 0; i < numViews; i++)
 	{
-		// nothing to blend across a cut: a half way frame would show the new view
-		// with the cars still behind. Hold the old image and keep the timing.
+		isCut[i] = canBlend && Interp_IsCameraCut(&interpPrev.camera[i], &interpCurr.camera[i]);
+		numCuts += isCut[i];
 
 		// on the tick the player gets in or out of a car the new camera hasn't
 		// settled yet, so keep the old view for this one tick
-		if (interpCurr.playerType != interpPrev.playerType)
+		if (isCut[i] && interpCurr.camera[i].playerType != interpPrev.camera[i].playerType)
 		{
-			interpCurr.camera = interpPrev.camera;
-			Interp_SetCamera(&interpCurr.camera);
-		}
+			const int playerType = interpCurr.camera[i].playerType;
 
+			interpCurr.camera[i] = interpPrev.camera[i];
+			interpCurr.camera[i].playerType = playerType;
+		}
+	}
+
+	if (canBlend && numCuts == numViews)
+	{
+		// nothing to blend across a cut: a half way frame would show the new view
+		// with the cars still behind. Hold the old image and keep the timing.
 		while (VSync(-1) - gTickVBlank < 1)
 			SDL_Delay(1);
 	}
-	else if (interpPrev.frame == FrameCnt - 1)
+	else if (canBlend)
 	{
-		Interp_Apply(&interpPrev, &interpCurr);
 		Interp_ApplyEvents();
 
 		// pauseflag stops the draw code from advancing effects a second time
@@ -2157,13 +2197,47 @@ static void Interp_DrawMidFrame(void)
 		// must differ from the real frame so cached object matrices are rebuilt
 		ObjectDrawnValue = FrameCnt + 2048;
 
-		RenderGame2(0);
+		for (int i = 0; i < numViews; i++)
+		{
+			// only this player's view was cut: draw it again as it was, the others still move
+			Interp_ApplyWorld(&interpPrev, &interpCurr, isCut[i]);
 
-		DrawSync(0);
-		PutDispEnv(&current->disp);
-		PutDrawEnv(&current->draw);
-		DrawOTag((u_long*)(current->ot + OTSIZE - 1));
-		ClearCurrentDrawBuffers();
+			if (isCut[i])
+				Interp_SetCamera(&interpPrev.camera[i]);
+			else
+				Interp_ApplyCamera(&interpPrev.camera[i], &interpCurr.camera[i]);
+
+			if (numViews > 1)
+			{
+				current = MPcurrent[i];
+				last = MPlast[i];
+
+				// the other players' buffers still hold an old frame here, as they
+				// are normally emptied after the first player's real view
+				if (i > 0)
+					ClearCurrentDrawBuffers();
+			}
+
+			RenderGame2(i);
+
+			DrawSync(0);
+
+			if (i == 0)
+				PutDispEnv(&current->disp);
+
+			PutDrawEnv(&current->draw);
+			DrawOTag((u_long*)(current->ot + OTSIZE - 1));
+			ClearCurrentDrawBuffers();
+
+			ObjectDrawnValue += 16;
+		}
+
+		if (numViews > 1)
+		{
+			current = MPcurrent[0];
+			last = MPlast[0];
+		}
+
 		DrawRearViewMirror();
 		PsyX_EndScene();
 
@@ -2174,7 +2248,7 @@ static void Interp_DrawMidFrame(void)
 		pauseflag = 0;
 		gInterpPass = 0;
 
-		Interp_Restore(&interpCurr);
+		Interp_RestoreWorld(&interpCurr);
 		Interp_RestoreEvents();
 
 		// the director menu is added during the game step, so the frame above
@@ -2190,6 +2264,9 @@ static void Interp_DrawMidFrame(void)
 		while (VSync(-1) - gTickVBlank < 1)
 			SDL_Delay(1);
 	}
+
+	// the real frame starts with the first player's view
+	Interp_SetCamera(&interpCurr.camera[0]);
 
 	interpPrev = interpCurr;
 }
@@ -2217,6 +2294,9 @@ void DrawGame(void)
 	}
 	else
 	{
+#ifndef PSX
+		Interp_DrawMidFrame();
+#endif
 		ObjectDrawnValue = FrameCnt;
 		RenderGame2(0);
 		SwapDrawBuffers2(0);
@@ -2224,8 +2304,14 @@ void DrawGame(void)
 		ObjectDrawnValue += 16;
 
 		DrawPauseMenus();
-		
+
+#ifndef PSX
+		// both cameras were already placed for the in-between frame
+		if (gCameraReady)
+			Interp_SetCamera(&interpCurr.camera[1]);
+#endif
 		RenderGame2(1);
+		gCameraReady = 0;
 		SwapDrawBuffers2(1);
 	}
 
