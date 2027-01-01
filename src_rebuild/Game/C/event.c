@@ -7,6 +7,7 @@
 #include "convert.h"
 #include "draw.h"
 #include "models.h"
+#include "map.h"
 #include "mission.h"
 #include "job_fx.h"
 #include "bomberman.h"
@@ -545,6 +546,8 @@ EventGlobal events;
 CELL_OBJECT* EventCop;
 int event_models_active = 0;
 
+#define MAX_EVENT_COPS 64	// [A] was 16. The Vegas train alone can use 18, as each carriage can be added twice
+
 static EVENT(*trackingEvent[2]);
 static MS_TARGET(*carEvent[8]);
 static int cameraEventsActive = 0;
@@ -566,11 +569,36 @@ static EventCamera eventCamera;
 
 void MakeEventTrackable(EVENT* ev);
 
+// [A] Collision, lifting bridges and the train sound only use events this close.
+// Bridges draw a part of the map again from a turned camera: world becomes repetetive if further :(
 #ifdef PSX
-#define EVENT_DRAW_DISTANCE VIEW_DRAW_DISTANCE
+#define EVENT_NEAR_DISTANCE VIEW_DRAW_DISTANCE
 #else
-#define EVENT_DRAW_DISTANCE 15000 // [A] world becomes repetetive if further :(
+#define EVENT_NEAR_DISTANCE 15000
 #endif // PSX
+
+#define EVENT_MAX_DISTANCE 32000	// positions relative to the camera have to fit in 16 bits
+
+// [A] how far events are drawn: as far as DrawMapPSX goes with the same 'drawDistance'
+static int GetEventDrawDistance(void)
+{
+#ifdef PSX
+	return EVENT_NEAR_DISTANCE;
+#else
+	extern int gDrawDistance;
+	int numCells = gDrawDistance;
+	int reach = 0;
+
+	if (NumPlayers == 2)
+		numCells >>= 1;
+
+	// the map is walked in a square that grows around the camera
+	while (reach < PVS_CELL_COUNT - 1 && (reach + 1) * (reach + 1) * 4 <= numCells + 1)
+		reach++;
+
+	return MAX(MIN(reach * MAP_CELL_SIZE + MAP_CELL_SIZE / 2, EVENT_MAX_DISTANCE), EVENT_NEAR_DISTANCE);
+#endif
+}
 
 // [D] [T]
 int GetVisValue(int index, int zDir)
@@ -583,7 +611,7 @@ int GetVisValue(int index, int zDir)
 	if (index & 0xC000)
 	{
 		camera = (index >> 15 ^ 1) & 1;
-		radius = EVENT_DRAW_DISTANCE;
+		radius = GetEventDrawDistance();
 
 		if (zDir == 0)
 		{
@@ -647,6 +675,43 @@ int GetVisValue(int index, int zDir)
 }
 
 
+
+// [A] 'index' is an item of the visibility lists
+static int IsEventWithin(int index, const VECTOR* from, int distance)
+{
+	index &= 4095;	// its centre, not its edges
+
+	return ABS(GetVisValue(index, 0) - from->vx) <= distance &&
+		ABS(GetVisValue(index, 1) - from->vz) <= distance;
+}
+
+static int IsEventNear(EVENT* ev, int index, const VECTOR* from)
+{
+	return IsEventWithin(index, from, EVENT_NEAR_DISTANCE + ev->radius);
+}
+
+static int IsEventInDrawRange(EVENT* ev, int index, const VECTOR* from)
+{
+	int cellx, cellz, region;
+
+	if (IsEventNear(ev, index, from))
+		return 1;
+
+	// lifting bridges (but not ferries, which have 0x800 too)
+	if ((ev->flags & 0x801) == 1)
+		return 0;
+
+	if (!IsEventWithin(index, from, GetEventDrawDistance()))
+		return 0;
+
+	// don't leave it floating where the map isn't loaded yet
+	cellx = (GetVisValue(index & 4095, 0) + units_across_halved) / MAP_CELL_SIZE;
+	cellz = (GetVisValue(index & 4095, 1) + units_down_halved) / MAP_CELL_SIZE;
+	region = (cellx / MAP_REGION_SIZE & 1) + (cellz / MAP_REGION_SIZE & 1) * 2;
+
+	return loading_region[region] == -1 &&
+		RoadMapRegions[region] == cellx / MAP_REGION_SIZE + cellz / MAP_REGION_SIZE * regions_across;
+}
 
 static unsigned short* xVis;
 static unsigned short* zVis;
@@ -1003,7 +1068,7 @@ void SetUpEvents(int full)
 
 	if (full)
 	{
-		EventCop = (CELL_OBJECT*)D_MALLOC(sizeof(CELL_OBJECT) * 16);
+		EventCop = (CELL_OBJECT*)D_MALLOC(sizeof(CELL_OBJECT) * MAX_EVENT_COPS);
 		event = (EVENT*)mallocptr;
 	}
 
@@ -2903,13 +2968,13 @@ void StepEvents(void)
 						evt = (EVENT*)&fixedEvent[*x & 127];
 
 					// events that enable drawing
-					if ((evt->flags & 0x204) == 0x200)
+					if ((evt->flags & 0x204) == 0x200 && IsEventNear(evt, *x, &player[i].cameraPos))
 					{
 						z = zVis;
 
 						while ((*z & thisCamera) == 0)
 						{
-							if ((*z & otherCamera) == 0 && (*x & 4095) == (*z & 4095))
+							if ((*z & otherCamera) == 0 && (*x & 4095) == (*z & 4095) && event_models_active < MAX_EVENT_COPS)
 							{
 								cop = &EventCop[event_models_active++];
 
@@ -3376,13 +3441,14 @@ void DrawEvents(int camera)
 			{
 				if ((*z & otherCamera) == 0 && (*x & 4095) == (*z & 4095))
 				{
-					if ((ev->flags & 4) == 0 && (ev->flags & 1) == camera)
+					if ((ev->flags & 4) == 0 && (ev->flags & 1) == camera &&
+						IsEventInDrawRange(ev, *x, camera ? &eventCamera.position : &camera_position))
 					{
 						ev->flags |= 4;
 
 						if (camera == 0)
 						{
-							if (es_mobile[0] != -1 && IsTrainSoundSource(ev, *x & 0x80))
+							if (es_mobile[0] != -1 && IsTrainSoundSource(ev, *x & 0x80) && IsEventNear(ev, *x, &camera_position))
 							{
 								int dist;
 
