@@ -316,6 +316,9 @@ void FindSmashableObjects(void)
 	}
 }
 
+// [A] TLIGHT1 has a different name in the multiplayer Havana level files
+#define HAVANA_MP_TLIGHT_MODEL	613
+
 // [D] [T]
 void InitAnimatingObjects(void)
 {
@@ -331,6 +334,12 @@ void InitAnimatingObjects(void)
 	{
 		// My way
 		int model_idx = FindModelIdxWithName(aop->name);
+
+		// [A] only when it isn't found by name, and never in single player
+		// where this slot is some other model
+		if (model_idx == -1 && GameLevel == 1 && gMultiplayerLevels && aop->internal_id == 0)
+			model_idx = HAVANA_MP_TLIGHT_MODEL;
+
 		aop->model_num = model_idx;
 
 		if (model_idx != -1 && modelpointers[model_idx] != &dummyModel)
@@ -608,7 +617,8 @@ void animate_object(CELL_OBJECT* cop, int type)
 					break;
 
 				// spooled?
-				if (cop->pos.vx - 137190U < 50687 && cop->pos.vz > 713372 && cop->pos.vz < 719516)
+				// [A] single player map coordinates only, multiplayer Downtown has normal poles there
+				if (!gMultiplayerLevels && cop->pos.vx - 137190U < 50687 && cop->pos.vz > 713372 && cop->pos.vz < 719516)
 				{
 					AddSmallStreetLight(cop, -620, -101, 0, 0);
 					break;
