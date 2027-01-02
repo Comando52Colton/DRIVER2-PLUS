@@ -51,6 +51,10 @@ int gWidescreenOverlayAlign = 0; // [A] custom widescreen alignment by PSX hack
 #define PERCENTAGE_BAR_WIDTH 102
 #define PERCENTAGE_BAR_HEIGHT 10
 
+// [A] places for the bars on the left, from the top
+#define OVERLAY_BAR_Y_FIRST 24
+#define OVERLAY_BAR_Y_SECOND 46
+
 // [A]
 int gOverlayXPos = 16;
 int gOverlayXOppPos = 208;
@@ -82,7 +86,7 @@ void InitOverlays(void)
 	InitPercentageBar(&PlayerDamageBar, MaxPlayerDamage[0], playerDamageColour, G_LTXT(GTXT_Damage));
 
 	PlayerDamageBar.xpos = gOverlayXPos;
-	PlayerDamageBar.ypos = 24;
+	PlayerDamageBar.ypos = OVERLAY_BAR_Y_FIRST;
 
 	PlayerDamageBar.active = 1;
 
@@ -100,7 +104,7 @@ void InitOverlays(void)
 
 	InitPercentageBar(&FelonyBar, 4096, felonyColour, G_LTXT(GTXT_Felony));
 	FelonyBar.xpos = gOverlayXPos;
-	FelonyBar.ypos = 46;
+	FelonyBar.ypos = OVERLAY_BAR_Y_SECOND;
 	FelonyBar.active = 0;
 
 	InitPercentageBar(&DamageBar, 1, damageColour, G_LTXT(GTXT_Damage));
@@ -111,7 +115,7 @@ void InitOverlays(void)
 
 	InitPercentageBar(&ProxyBar, TAIL_TOOFAR - TAIL_TOOCLOSE, felonyColour, G_LTXT(GTXT_Proximity));
 	ProxyBar.xpos = gOverlayXPos;
-	ProxyBar.ypos = 46;
+	ProxyBar.ypos = OVERLAY_BAR_Y_SECOND;
 	ProxyBar.active = 0;
 
 	InitOverheadMap();
@@ -768,6 +772,14 @@ void DisplayOverlays(void)
 		ProxyBar.xpos = gOverlayXPos;
 	}
 #endif
+
+	// [A] without the player's damage bar the bar below it moves up.
+	// Checked every frame, as invincibility can be changed in the pause menu
+	// Capture the Flag has its flag count up there instead
+	const int topIsTaken = (PlayerDamageBar.active && !gInvincibleCar) || GameType == GAME_CAPTURETHEFLAG;
+
+	FelonyBar.ypos = topIsTaken ? OVERLAY_BAR_Y_SECOND : OVERLAY_BAR_Y_FIRST;
+	ProxyBar.ypos = FelonyBar.ypos;
 
 	if (NoPlayerControl || gInGameCutsceneActive || gInGameCutsceneDelay)
 		return;
