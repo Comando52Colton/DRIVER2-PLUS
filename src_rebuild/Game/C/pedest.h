@@ -8,7 +8,7 @@
 
 typedef struct SEATED_PEDESTRIANS* SEATEDPTR;
 
-extern SVECTOR tannerLookAngle;
+extern SVECTOR tannerLookAngle[MAX_PLAYERS];
 
 extern MODEL* pmTannerModels[17];
 extern MODEL* pmJerichoModels[6];

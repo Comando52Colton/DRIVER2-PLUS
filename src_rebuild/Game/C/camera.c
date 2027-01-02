@@ -728,7 +728,19 @@ void PlaceCameraInCar(PLAYER *lp, int BumperCam)
 		LPPEDESTRIAN pPlayerPed;
 		pPlayerPed = lp->pPed;
 
-		camera_angle.vx = -tannerLookAngle.vx;
+		// [A] look around with the stick. To the sides it adds to the look buttons, up to 90 degrees
+		const SVECTOR* look = &tannerLookAngle[lp - player];
+
+		camera_angle.vx = -look->vx;
+
+		if (!((paddCamera & CAMERA_PAD_LOOK_BACK) == CAMERA_PAD_LOOK_BACK || (paddCamera & CAMERA_PAD_LOOK_BACK_DED)))
+		{
+			int side = (lp->headPos >> 16) - look->vy;
+
+			side = MAX(-1024, MIN(side, 1024));
+
+			camera_angle.vy = side - baseDir & 4095;
+		}
 
 		BuildWorldMatrix();
 

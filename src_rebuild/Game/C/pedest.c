@@ -81,7 +81,7 @@ pedFunc fpPedPersonalityFunctions[] = {
 	CivGetIn,
 };
 
-SVECTOR tannerLookAngle = { 0, 0, 0, 0 };
+SVECTOR tannerLookAngle[MAX_PLAYERS];	// [A] for each player
 
 const int tannerTurnMax = 16;
 const int tannerTurnStep = 4;
@@ -1282,16 +1282,25 @@ void SetupTannerSitDown(LPPEDESTRIAN pPed)
 	pPed->fpAgitatedState = TannerSitDown;
 }
 
+// [A] how far Tanner looks to the side with the stick: 79 degrees, measured from the PSX game
+#define TANNER_LOOK_SIDE	896
+
 // [D] [T]
 void TannerCameraHandler(LPPEDESTRIAN pPed)
 {
 	int value;
 	int padSteer;
 	int padid;
+	int lookSide;
+	SVECTOR* look;
 
 	padid = pPed->padId;
 
-	if (Pads[padid].type == 4)
+	// [A] each player looks around on their own
+	look = &tannerLookAngle[ABS(padid) % MAX_PLAYERS];
+	lookSide = 0;
+
+	if (padid >= 0 && Pads[padid].type == 4)
 	{
 		padSteer = Pads[padid].mapanalog[0];
 
@@ -1303,28 +1312,26 @@ void TannerCameraHandler(LPPEDESTRIAN pPed)
 				value = padSteer;
 
 			if (padSteer < 0)
-				tannerLookAngle.vy = (value - 32) * -11;
+				lookSide = (value - 32) * -TANNER_LOOK_SIDE / 96;
 			else
-				tannerLookAngle.vy = (value - 32) * 11;
-		}
-		else
-		{
-			tannerLookAngle.vy = 0;
+				lookSide = (value - 32) * TANNER_LOOK_SIDE / 96;
 		}
 
-		tannerLookAngle.vx = -Pads[padid].mapanalog[1] * 2;
+		look->vx = -Pads[padid].mapanalog[1] * 2;
 
-		if (tannerLookAngle.vx < -60)
-			tannerLookAngle.vx -= 128;
-		else if (tannerLookAngle.vx < 60)
-			tannerLookAngle.vx = 0;
+		if (look->vx < -60)
+			look->vx -= 128;
+		else if (look->vx < 60)
+			look->vx = 0;
 	}
 	else
 	{
-		tannerLookAngle.vx = 0;
-		tannerLookAngle.vy = 0;
-		tannerLookAngle.vz = 0;
+		look->vx = 0;
+		look->vz = 0;
 	}
+
+	// [A] follows the stick directly, the same as up and down
+	look->vy = lookSide;
 
 	// [A] old non-functioning code bloat removed
 }
@@ -1350,9 +1357,7 @@ void TannerSitDown(LPPEDESTRIAN pPed)
 			pPed->fpAgitatedState = NULL;
 			pPed->flags &= ~0x10;
 
-			tannerLookAngle.vx = 0;
-			tannerLookAngle.vy = 0;
-			tannerLookAngle.vz = 0;
+			ClearMem((char*)&tannerLookAngle[ABS(pPed->padId) % MAX_PLAYERS], sizeof(SVECTOR));
 
 			bFreezeAnimation = 0;
 			pPed->flags &= ~4;
@@ -2761,6 +2766,11 @@ void ProcessTannerPad(LPPEDESTRIAN pPed, u_int pad, char PadSteer, char use_anal
 
 		camAngle.vy = lcp->headPos - MainPlayer.dir & 0xfff;
 		TannerCameraHandler(pPed);
+	}
+	else
+	{
+		// [A] start looking forward the next time
+		ClearMem((char*)&tannerLookAngle[padId % MAX_PLAYERS], sizeof(SVECTOR));
 	}
 
 	oldCamView = lcp->cameraView;
