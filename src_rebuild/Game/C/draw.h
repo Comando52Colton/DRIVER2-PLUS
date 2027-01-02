@@ -111,6 +111,7 @@ extern void PlotMDL_less_than_128(MODEL *model); // 0x000418BC
 
 extern void DrawAllTheCars(int view); // 0x000407D8
 
+extern int GroundTexFlag(int modelIdx);	// [A] add to the flags of RenderModel
 extern void RenderModel(MODEL *model, MATRIX *matrix, VECTOR *pos, int zBias, int flags, int subdiv, int nrot); // 0x0004143C
 
 

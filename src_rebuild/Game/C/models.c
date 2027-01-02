@@ -33,13 +33,23 @@ int groundTexModels[MAX_MODEL_SLOTS / 32];
 // ground, which the game darkens as it draws it. On these models they'd be too bright, so they get the same.
 // Model numbers are of the full cities (not multiplayer). Each list ends with { -1 }
 
-#define ALL_PAGES	-1
+#define ALL_PAGES		-1
+#define ALL_TEXTURES	-1
 
+// { model }					darkens all of the model
+// { model, page }				only the polygons with this texture page ("page_57" in an exported .obj is 57)
+// { model, page, texture }		only the ones with this texture of the page (the number at the end of its exported
+//								file name: PAGE_57/NAME_3.TIM is 3)
+// For more than one page or texture, add the model once for each
 struct GROUND_TEX_MODEL
 {
 	short model;
-	short page;		// only polygons with this texture page ("page_57" in an exported .obj is 57), or ALL_PAGES.
-};					// For more than one page, add the model once for each
+	short page;
+	short texture;
+
+	GROUND_TEX_MODEL(int model, int page = ALL_PAGES, int texture = ALL_TEXTURES) :
+		model(model), page(page), texture(texture) {}
+};
 
 static const GROUND_TEX_MODEL groundTexModelsChicago[] = {
 	{ -1 }
@@ -54,21 +64,21 @@ static const GROUND_TEX_MODEL groundTexModelsVegas[] = {
 };
 
 static const GROUND_TEX_MODEL groundTexModelsRio[] = {
-	{ 212, ALL_PAGES },
-	{ 220, ALL_PAGES },		// BARRIER21IA_UN
-	{ 221, ALL_PAGES },		// BARRIER21IB_UN
-	{ 222, ALL_PAGES },		// BARRIER22OA_UN
-	{ 223, ALL_PAGES },		// BARRIER22OB_UN
-	{ 224, ALL_PAGES },		// BARRIER5I_UN
-	{ 225, ALL_PAGES },		// BARRIER6O_UN
-	{ 226, ALL_PAGES },		// STRAIGHT
-	{ 227, ALL_PAGES },
-	{ 228, ALL_PAGES },
-	{ 229, ALL_PAGES },
-	{ 1056, 0 },            // Top of front police station wall
-	{ 1092, 57 },			// Train station the platform floor
-	{ 1144, ALL_PAGES },    // Gazibo Patio Side
-	{ 1229, 0 },            // BOAT01
+	{ 212 },
+	{ 220 },			// BARRIER21IA_UN
+	{ 221 },			// BARRIER21IB_UN
+	{ 222 },			// BARRIER22OA_UN
+	{ 223 },			// BARRIER22OB_UN
+	{ 224 },			// BARRIER5I_UN
+	{ 225 },			// BARRIER6O_UN
+	{ 226 },			// STRAIGHT
+	{ 227 },
+	{ 228 },
+	{ 229 },
+	{ 1056, 0 },        // Top of front police station wall
+	{ 1092, 57 },	    // Train station platform floor
+	{ 1144 },           // Gazibo Patio Side
+	{ 1229, 0, 6 },     // BOAT01 deck
 	{ -1 }
 };
 
@@ -95,14 +105,16 @@ static int HasGroundTextures(int modelIdx)
 	return 0;
 }
 
-// [A] for a model with its bit set in groundTexModels: is this page one of those to darken
-int IsGroundTexture(int modelIdx, int page)
+// [A] for a model with its bit set in groundTexModels: is this texture one of those to darken
+int IsGroundTexture(int modelIdx, int page, int texture)
 {
 	const GROUND_TEX_MODEL* list;
 
 	for (list = groundTexModelLists[GameLevel]; list->model != -1; list++)
 	{
-		if (list->model == modelIdx && (list->page == ALL_PAGES || list->page == page))
+		if (list->model == modelIdx &&
+			(list->page == ALL_PAGES || list->page == page) &&
+			(list->texture == ALL_TEXTURES || list->texture == texture))
 			return 1;
 	}
 

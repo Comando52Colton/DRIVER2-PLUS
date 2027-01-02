@@ -3530,7 +3530,7 @@ void DrawEvents(int camera)
 
 										DrawRotor(ev->position, &matrix);
 
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, 0);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT | GroundTexFlag(ev->model), 1, 0);
 
 										pos.vx = ev->position.vx - camera_position.vx;
 										pos.vy = -camera_position.vy - ev->position.vy;
@@ -3549,7 +3549,7 @@ void DrawEvents(int camera)
 										matrix.m[2][2] = matrix.m[2][2] * 5 >> 2;
 
 										_RotMatrixY(&matrix, 2813);
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, 0);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT | GroundTexFlag(ev->model), 1, 0);
 									}
 								}
 
@@ -3579,14 +3579,14 @@ void DrawEvents(int camera)
 
 									SetupPlaneColours(0x00464a40);
 
-									RenderModel(modelpointers[ev->model], &matrix, &pos, 400, PLOT_INV_CULL, 1, ev->rotation >> 6);
+									RenderModel(modelpointers[ev->model], &matrix, &pos, 400, PLOT_INV_CULL | GroundTexFlag(ev->model), 1, ev->rotation >> 6);
 								}
 								else
 								{
 									if ((ev->flags & 0xcc0U) == 0x440)
 										DrawFerrisWheel(&matrix, &pos);
 									else
-										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT, 1, ev->rotation >> 6);
+										RenderModel(modelpointers[ev->model], &matrix, &pos, 0, PLOT_DLIGHT | GroundTexFlag(ev->model), 1, ev->rotation >> 6);
 								}
 
 								if (ev->flags & 0x800)

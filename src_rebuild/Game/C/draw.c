@@ -734,11 +734,19 @@ void ConvertPolygonTypes(MODEL* model, _pct* pc)
 	}
 }
 
-static int groundTexModelNum = -1;	// [A] the building being drawn, if it has PLOT_GROUND_TEX
+static int groundTexModelNum = -1;	// [A] the model being drawn, if it has PLOT_GROUND_TEX
+
+// PLOT_GROUND_TEX if the model is in the lists of models.c. Goes by the number, so a far model gets it too
+int GroundTexFlag(int modelIdx)
+{
+	groundTexModelNum = modelIdx;
+
+	return groundTexModels[modelIdx >> 5] & 1 << (modelIdx & 31) ? PLOT_GROUND_TEX : 0;
+}
 
 static int IsGroundPoly(_pct* pc, PL_POLYFT4* polys)
 {
-	return (pc->flags & PLOT_GROUND_TEX) && IsGroundTexture(groundTexModelNum, polys->texture_set);
+	return (pc->flags & PLOT_GROUND_TEX) && IsGroundTexture(groundTexModelNum, polys->texture_set, polys->texture_id);
 }
 
 // [A] the same as DrawTILES does to the ground at night. Keeps the flags in the top byte
@@ -1303,9 +1311,7 @@ int DrawAllBuildings(CELL_OBJECT** objects, int num_buildings)
 
 		plotContext.ot = ot + zbias * 4;
 
-		// [A] by the number of the object, so the far model gets it too
-		plotContext.flags = groundTexModels[cop->type >> 5] & 1 << (cop->type & 31) ? PLOT_GROUND_TEX : 0;
-		groundTexModelNum = cop->type;
+		plotContext.flags = GroundTexFlag(cop->type);
 
 		if(Z <= DRAW_LOD_DIST_HIGH)
 			PlotBuildingModelSubdivNxN(model, cop->yang, &plotContext, 1);
@@ -1402,6 +1408,9 @@ void PlotModelSubdivNxN(MODEL* model, int rot, _pct* pc, int n)
 		{
 			pc->colour = pc->f4colourTable[r - polys->th & 31];
 		}
+
+		if (IsGroundPoly(pc, polys))
+			pc->colour = DarkenAsGround(pc->colour);
 
 		if (opz > 0)
 		{
