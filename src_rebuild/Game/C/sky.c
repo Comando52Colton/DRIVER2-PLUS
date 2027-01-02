@@ -468,10 +468,34 @@ RECT16 sun_source = {
 		10
 };
 
+#define SUN_SAMPLE_W	12		// the part of the sample that is checked for white
+#define SUN_SAMPLE_H	10
+#define SUN_RADIUS		8
+
+// [A] Places the sun sample on the screen. Near an edge the sample is moved back inside,
+// so that a sun which is partly off the screen still has its flare.
+// Returns how much of the sun counts: SUN_RADIUS is all, 0 when it has left the screen
+static int PlaceSunSample(int x, int y, int left, int top, int right, int bottom, RECT16* sample)
+{
+	// how far the centre of the sun is past the edge
+	int outside = MAX(MAX(left - x, x - right), MAX(top - y, y - bottom));
+
+	if (outside >= SUN_RADIUS)
+		return 0;
+
+	sample->x = MAX(left, MIN(x - 8, right - SUN_SAMPLE_W));
+	sample->y = MAX(top, MIN(y - 4, bottom - SUN_SAMPLE_H));
+	sample->w = SUN_SAMPLE_W;
+	sample->h = SUN_SAMPLE_H;
+
+	return outside > 0 ? SUN_RADIUS - outside : SUN_RADIUS;
+}
+
 // [D] [T]
 void DrawLensFlare(void)
 {
 	static char last_attempt_failed; // offset 0x0
+	static int sun_visible = 0;	// [A] of the sample, see PlaceSunSample
 	static ushort buffer[16*10];
 
 	// limits of the sun sample on the screen: left, top, right, bottom
@@ -542,6 +566,9 @@ void DrawLensFlare(void)
 			pwBuffer += 4;
 		}
 		while (bufferY < 10);
+
+		// [A] fade out while the sun leaves the screen
+		flare_col = flare_col * sun_visible / SUN_RADIUS;
 	}
 
 	gte_SetRotMatrix(&inv_camera_matrix);
@@ -594,6 +621,21 @@ void DrawLensFlare(void)
 			haze_col = (60 - (distance_to_sun / 2)) * flare_col;
 			
 			add_haze((haze_col / 6 + (haze_col >> 0x1f) >> 3) - (haze_col >> 0x1f), haze_col >> 6, 7);
+
+#if USE_PGXP
+			// [A] the flare gets weaker towards the edges of a 4:3 screen; do the same on a wider one
+			RECT16 wideViewport;
+			PsyX_GetPSXWidescreenMappedViewport(&wideViewport);
+
+			int wideWidth = wideViewport.w - wideViewport.x;	// w is the right edge
+
+			if (wideWidth > 320)
+			{
+				int xgapScaled = xgap * 320 / wideWidth;
+				distance_to_sun = SquareRoot0(xgapScaled * xgapScaled + ygap * ygap);
+			}
+#endif
+
 			shade = flare_col / 3 - (distance_to_sun * 80) / 500;
 	
 			if (shade > -1 && flare_col != 0)
@@ -660,19 +702,15 @@ void DrawLensFlare(void)
 		viewp.w = emuViewport.w - last->disp.screen.x + 1;
 #endif
 
-		sun_pers_conv_position.vx = sun_pers_conv_position.vx - 8;
-		sun_pers_conv_position.vy = sun_pers_conv_position.vy - 4;
-		
 		// store framebuffer image of sun separately in VRAM
-		if (sun_pers_conv_position.vx > viewp.x &&
-			sun_pers_conv_position.vy > viewp.y &&
-			sun_pers_conv_position.vx + 16 < viewp.w &&
-			sun_pers_conv_position.vy + 10 < viewp.h)
+		sun_visible = PlaceSunSample((int)sun_pers_conv_position.vx, (int)sun_pers_conv_position.vy,
+			viewp.x + 1, viewp.y + 1, viewp.w - 1, viewp.h - 1, &source);
+
+		if (sun_visible > 0)
 		{
 			last_attempt_failed = 0;
 
-			source.x = sun_pers_conv_position.vx;
-			source.y = (short)sun_pers_conv_position.vy + last->disp.disp.y;
+			source.y += last->disp.disp.y;
 
 			sample_sun = (DR_MOVE*)current->primptr;
 			SetDrawMove(sample_sun, &source, 1008, 456);
