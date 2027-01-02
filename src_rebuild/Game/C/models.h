@@ -16,6 +16,7 @@ extern char *car_models_lump;
 extern MODEL* modelpointers[MAX_MODEL_SLOTS];
 extern MODEL* pLodModels[MAX_MODEL_SLOTS];
 extern int litSprites[MAX_MODEL_SLOTS / 32];
+extern int groundTexModels[MAX_MODEL_SLOTS / 32];
 
 extern unsigned short *Low2HighDetailTable;
 extern unsigned short *Low2LowerDetailTable;
@@ -24,6 +25,7 @@ extern int num_models_in_pack;
 
 extern int CleanSpooledModelSlots();
 extern void ProcessModel(int modelIdx);
+extern int IsGroundTexture(int modelIdx, int page);
 
 extern void ProcessMDSLump(char *lump_file, int lump_size); // 0x00064CFC
 

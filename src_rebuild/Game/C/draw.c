@@ -734,12 +734,29 @@ void ConvertPolygonTypes(MODEL* model, _pct* pc)
 	}
 }
 
+static int groundTexModelNum = -1;	// [A] the building being drawn, if it has PLOT_GROUND_TEX
+
+static int IsGroundPoly(_pct* pc, PL_POLYFT4* polys)
+{
+	return (pc->flags & PLOT_GROUND_TEX) && IsGroundTexture(groundTexModelNum, polys->texture_set);
+}
+
+// [A] the same as DrawTILES does to the ground at night. Keeps the flags in the top byte
+static u_int DarkenAsGround(u_int colour)
+{
+	return (colour & 0xFF000000) |
+		((colour >> 16 & 255) / 3) << 16 |
+		((colour >> 8 & 255) / 3) << 8 |
+		(colour & 255) / 3;
+}
+
 #ifdef DYNAMIC_LIGHTING
 
 // how much of the light the ground gets is put on walls, in quarters (4 = the same as the ground).
 // Night textures are darkened so they need more, dawn and dusk ones are almost as bright as day
 #define WALL_LIGHT_BOOST_NIGHT	16
 #define WALL_LIGHT_BOOST_DUSK	4
+#define WALL_LIGHT_BOOST_GROUND	4		// walls with the textures of the ground
 #define WALL_LIT_CELL_SIZE		500		// aimed size of one lit piece of a wall
 #define WALL_LIT_MAX_CELLS		5		// per side
 #define WALL_LIT_PRIM_RESERVE	70000	// stop cutting walls up when the primitive buffer gets this low
@@ -794,10 +811,9 @@ static int IsWallInLight(SVECTOR* p)
 }
 
 // scales up only what the lights added, so unlit parts stay as they were
-static u_int BoostWallLight(u_int base, u_int lit)
+static u_int BoostWallLight(u_int base, u_int lit, int boost)
 {
 	u_int out = lit & 0xFF000000;
-	int boost = gTimeOfDay == TIME_NIGHT ? WALL_LIGHT_BOOST_NIGHT : WALL_LIGHT_BOOST_DUSK;
 	int shift;
 
 	for (shift = 0; shift < 24; shift += 8)
@@ -832,9 +848,15 @@ static int PlotBuildingPolyLit(SVECTOR* srcVerts, PL_POLYFT4* polys, int ptype, 
 	u_short uv[4];
 	POLY_GT4* prim;
 	int nu, nv, u, w, i, Z;
+	int boost;
 
 	if (gNumDlights == 0)
 		return 0;
+
+	if (IsGroundPoly(pc, polys))
+		boost = WALL_LIGHT_BOOST_GROUND;
+	else
+		boost = gTimeOfDay == TIME_NIGHT ? WALL_LIGHT_BOOST_NIGHT : WALL_LIGHT_BOOST_DUSK;
 
 	// corners as they appear on screen: v0, v1, v3, v2
 	c[0] = &srcVerts[polys->v0];
@@ -904,7 +926,7 @@ static int PlotBuildingPolyLit(SVECTOR* srcVerts, PL_POLYFT4* polys, int ptype, 
 			colours[w][u] = pc->colour;
 			WallViewPosition(&grid[w][u], &pos);
 			GetDLightLevel(&pos, &colours[w][u]);
-			colours[w][u] = BoostWallLight(pc->colour, colours[w][u]);
+			colours[w][u] = BoostWallLight(pc->colour, colours[w][u], boost);
 		}
 	}
 
@@ -1004,6 +1026,9 @@ void PlotBuildingModel(MODEL* model, int rot, _pct* pc)
 		{
 			pc->colour = pc->f4colourTable[r - polys->th & 31];
 		}
+
+		if (IsGroundPoly(pc, polys))
+			pc->colour = DarkenAsGround(pc->colour);
 
 		if (opz > 0)
 		{
@@ -1108,6 +1133,9 @@ void PlotBuildingModelSubdivNxN(MODEL* model, int rot, _pct* pc, int n)
 		{
 			pc->colour = pc->f4colourTable[r - polys->th & 31];
 		}
+
+		if (IsGroundPoly(pc, polys))
+			pc->colour = DarkenAsGround(pc->colour);
 
 		if (opz > 0)
 		{
@@ -1275,6 +1303,10 @@ int DrawAllBuildings(CELL_OBJECT** objects, int num_buildings)
 
 		plotContext.ot = ot + zbias * 4;
 
+		// [A] by the number of the object, so the far model gets it too
+		plotContext.flags = groundTexModels[cop->type >> 5] & 1 << (cop->type & 31) ? PLOT_GROUND_TEX : 0;
+		groundTexModelNum = cop->type;
+
 		if(Z <= DRAW_LOD_DIST_HIGH)
 			PlotBuildingModelSubdivNxN(model, cop->yang, &plotContext, 1);
 		else
@@ -1289,6 +1321,7 @@ int DrawAllBuildings(CELL_OBJECT** objects, int num_buildings)
 
 	// advance primitive buffer
 	current->primptr = plotContext.primptr;
+	plotContext.flags = 0;
 
 	return 0;
 }

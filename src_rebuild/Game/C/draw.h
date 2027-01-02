@@ -9,6 +9,7 @@ enum PlotFlags
 	PLOT_NO_SHADE = (1 << 3),
 	PLOT_CUSTOM_PALETTE = (1 << 4),
 	PLOT_DLIGHT = (1 << 5),			// [A] lit by dynamic lights, like buildings
+	PLOT_GROUND_TEX = (1 << 6),		// [A] has textures of the ground, darken those as the ground at night
 };
 
 // Primitive plot context used in scratchpad
