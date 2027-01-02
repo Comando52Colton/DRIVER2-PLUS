@@ -33,6 +33,7 @@ int groundTexModels[MAX_MODEL_SLOTS / 32];
 // ground, which the game darkens as it draws it. On these models they'd be too bright, so they get the same.
 // Model numbers are of the full cities (not multiplayer). Each list ends with { -1 }
 
+#define ALL_MODELS		-2
 #define ALL_PAGES		-1
 #define ALL_TEXTURES	-1
 
@@ -40,6 +41,7 @@ int groundTexModels[MAX_MODEL_SLOTS / 32];
 // { model, page }				only the polygons with this texture page ("page_57" in an exported .obj is 57)
 // { model, page, texture }		only the ones with this texture of the page (the number at the end of its exported
 //								file name: PAGE_57/NAME_3.TIM is 3)
+// { ALL_MODELS, page, texture }	this texture on every building and event object of the city
 // For more than one page or texture, add the model once for each
 struct GROUND_TEX_MODEL
 {
@@ -59,10 +61,19 @@ static const GROUND_TEX_MODEL groundTexModelsChicago[] = {
 };
 
 static const GROUND_TEX_MODEL groundTexModelsHavana[] = {
+	{ 49, 0 },              // Landmark roof
+	{ 80 },                 // Security booth support beams
+	{ 728, 1 },             // Plaza building roof
+	{ 798, 21 },			// Old Havana roof
+	{ 887, 0 },             // Brick top
+	{ 1471 },               // Ferry ramp
+	{ ALL_MODELS, 0, 18 },	// 1LANEB, the roofs of many buildings
 	{ -1 }
 };
 
 static const GROUND_TEX_MODEL groundTexModelsVegas[] = {
+	{ 750, 1 },             // Billboard legs
+	{ ALL_MODELS, 3, 2 },   // Various models
 	{ -1 }
 };
 
@@ -101,7 +112,7 @@ static int HasGroundTextures(int modelIdx)
 
 	for (list = groundTexModelLists[GameLevel]; list->model != -1; list++)
 	{
-		if (list->model == modelIdx)
+		if (list->model == modelIdx || list->model == ALL_MODELS)
 			return 1;
 	}
 
@@ -115,7 +126,7 @@ int IsGroundTexture(int modelIdx, int page, int texture)
 
 	for (list = groundTexModelLists[GameLevel]; list->model != -1; list++)
 	{
-		if (list->model == modelIdx &&
+		if ((list->model == modelIdx || list->model == ALL_MODELS) &&
 			(list->page == ALL_PAGES || list->page == page) &&
 			(list->texture == ALL_TEXTURES || list->texture == texture))
 			return 1;

@@ -752,10 +752,18 @@ static int IsGroundPoly(_pct* pc, PL_POLYFT4* polys)
 // [A] the same as DrawTILES does to the ground at night. Keeps the flags in the top byte
 static u_int DarkenAsGround(u_int colour)
 {
+	int div = 3;
+
+#ifdef DYNAMIC_LIGHTING
+	// the ground of Vegas is darker with the lights on
+	if (GameLevel == 2 && gEnableDlights == 1)
+		div = 5;
+#endif
+
 	return (colour & 0xFF000000) |
-		((colour >> 16 & 255) / 3) << 16 |
-		((colour >> 8 & 255) / 3) << 8 |
-		(colour & 255) / 3;
+		((colour >> 16 & 255) / div) << 16 |
+		((colour >> 8 & 255) / div) << 8 |
+		(colour & 255) / div;
 }
 
 #ifdef DYNAMIC_LIGHTING
