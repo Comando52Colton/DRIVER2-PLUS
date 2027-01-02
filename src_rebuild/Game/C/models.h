@@ -25,6 +25,7 @@ extern int num_models_in_pack;
 
 extern int CleanSpooledModelSlots();
 extern void ProcessModel(int modelIdx);
+extern int IsDarkTexture(int page, int texture);
 extern int IsGroundTexture(int modelIdx, int page, int texture);
 
 extern void ProcessMDSLump(char *lump_file, int lump_size); // 0x00064CFC

@@ -835,6 +835,12 @@ static u_int BoostWallLight(u_int base, u_int lit, int boost)
 	return out;
 }
 
+// for the textures in the dark lists of models.c, which are on ground models
+u_int BoostNightWallLight(u_int base, u_int lit)
+{
+	return BoostWallLight(base, lit, WALL_LIGHT_BOOST_NIGHT);
+}
+
 static int WallCells(SVECTOR* a, SVECTOR* b)
 {
 	int length = MAX(MAX(ABS(a->vx - b->vx), ABS(a->vy - b->vy)), ABS(a->vz - b->vz));

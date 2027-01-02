@@ -52,6 +52,9 @@ struct GROUND_TEX_MODEL
 };
 
 static const GROUND_TEX_MODEL groundTexModelsChicago[] = {
+	{ 725, 0, 4 },       // Fire escape
+	{ 1003, 0 },         // Water fountain side
+	{ 1073, 0, 4 },      // El train station platform floor
 	{ -1 }
 };
 
@@ -115,6 +118,58 @@ int IsGroundTexture(int modelIdx, int page, int texture)
 		if (list->model == modelIdx &&
 			(list->page == ALL_PAGES || list->page == page) &&
 			(list->texture == ALL_TEXTURES || list->texture == texture))
+			return 1;
+	}
+
+	return 0;
+}
+
+// [A] The opposite: textures that are dark already, but are on models that are drawn as the ground, which
+// would darken them again. These are drawn at full brightness, on all ground models of the city.
+// { page, texture }, numbers as above. Each list ends with { -1 }
+
+struct DARK_TEXTURE
+{
+	short page;
+	short texture;
+};
+
+static const DARK_TEXTURE darkTexturesChicago[] = {
+	{ 1, 3 },			// RIVER3A, walls of the river
+	{ 62, 28 },         // EL3, railroad tracks
+	{ -1 }
+};
+
+static const DARK_TEXTURE darkTexturesHavana[] = {
+	{ -1 }
+};
+
+static const DARK_TEXTURE darkTexturesVegas[] = {
+	{ -1 }
+};
+
+static const DARK_TEXTURE darkTexturesRio[] = {
+	{ -1 }
+};
+
+static const DARK_TEXTURE* const darkTextureLists[4] = {
+	darkTexturesChicago,
+	darkTexturesHavana,
+	darkTexturesVegas,
+	darkTexturesRio
+};
+
+// [A] only for ground models at night
+int IsDarkTexture(int page, int texture)
+{
+	const DARK_TEXTURE* list;
+
+	if (gMultiplayerLevels)
+		return 0;
+
+	for (list = darkTextureLists[GameLevel]; list->page != -1; list++)
+	{
+		if (list->page == page && list->texture == texture)
 			return 1;
 	}
 

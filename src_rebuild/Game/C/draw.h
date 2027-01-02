@@ -38,6 +38,7 @@ extern int gNumDlights;
 
 extern void AddDlight(VECTOR* position, CVECTOR* color, int radius);
 extern void GetDLightLevel(SVECTOR* position, u_int* inOutColor);
+extern u_int BoostNightWallLight(u_int base, u_int lit);
 #endif
 
 extern SVECTOR day_vectors[4];

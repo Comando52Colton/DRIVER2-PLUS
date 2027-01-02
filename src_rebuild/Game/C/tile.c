@@ -8,6 +8,11 @@
 
 #include "ASM/rndrasm.h"
 
+// [A] colour for the textures in the dark lists of models.c, 0 when it's not night or this isn't the ground
+// (the trees are drawn with the same functions)
+static u_int darkTexColour = 0;
+static int tileTexIsDark = 0;		// the polygon that drawMeshLit gets has one
+
 #ifdef DYNAMIC_LIGHTING
 void Tile1x1Lit(MODEL* model)
 {
@@ -51,10 +56,13 @@ void Tile1x1Lit(MODEL* model)
 		{
 			prims = (POLY_GT4*)plotContext.primptr;
 
-			*(uint*)&prims->r0 = plotContext.colour;
-			*(uint*)&prims->r1 = plotContext.colour;
-			*(uint*)&prims->r2 = plotContext.colour;
-			*(uint*)&prims->r3 = plotContext.colour;
+			const int isDark = darkTexColour && IsDarkTexture(polys->texture_set, polys->texture_id);
+			const u_int colour = isDark ? darkTexColour : plotContext.colour;
+
+			*(uint*)&prims->r0 = colour;
+			*(uint*)&prims->r1 = colour;
+			*(uint*)&prims->r2 = colour;
+			*(uint*)&prims->r3 = colour;
 			setPolyGT4(prims);
 
 			// retrieve first three verts
@@ -97,6 +105,14 @@ void Tile1x1Lit(MODEL* model)
 			gte_rtv0tr();
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prims->r3);
+
+			if (isDark)
+			{
+				*(u_int*)&prims->r0 = BoostNightWallLight(colour, *(u_int*)&prims->r0);
+				*(u_int*)&prims->r1 = BoostNightWallLight(colour, *(u_int*)&prims->r1);
+				*(u_int*)&prims->r2 = BoostNightWallLight(colour, *(u_int*)&prims->r2);
+				*(u_int*)&prims->r3 = BoostNightWallLight(colour, *(u_int*)&prims->r3);
+			}
 
 			addPrim(plotContext.ot + (Z >> 1) + ofse, prims);
 
@@ -158,7 +174,8 @@ void Tile1x1(MODEL *model)
 		{
 			prims = (POLY_FT4*)plotContext.primptr;
 
-			*(uint*)&prims->r0 = plotContext.colour;
+			*(uint*)&prims->r0 = darkTexColour && IsDarkTexture(polys->texture_set, polys->texture_id) ?
+				darkTexColour : plotContext.colour;
 			setPolyFT4(prims);
 			
 			// retrieve first three verts
@@ -238,6 +255,9 @@ void DrawTILES(PACKED_CELL_OBJECT** tiles, int tile_amount)
 		}
 	}
 
+	// as the buildings
+	darkTexColour = gTimeOfDay == TIME_NIGHT ? combointensity & 0xffffffU | 0x2C000000U : 0;
+
 	previous_matrix = -1;
 
 	if (gWeather - 1U < 2)
@@ -301,6 +321,7 @@ void DrawTILES(PACKED_CELL_OBJECT** tiles, int tile_amount)
 		}
 	}
 	current->primptr = plotContext.primptr;
+	darkTexColour = 0;
 }
 
 // [A] custom implemented function
@@ -561,6 +582,14 @@ void drawMeshLit(MVERTEX(*VSP)[5][5], int m, int n, _pct* pc)
 			gte_stsv(&tmpPos);
 			GetDLightLevel(&tmpPos, (u_int*)&prim->r3);
 
+			if (tileTexIsDark)
+			{
+				*(u_int*)&prim->r0 = BoostNightWallLight(plotContext.colour, *(u_int*)&prim->r0);
+				*(u_int*)&prim->r1 = BoostNightWallLight(plotContext.colour, *(u_int*)&prim->r1);
+				*(u_int*)&prim->r2 = BoostNightWallLight(plotContext.colour, *(u_int*)&prim->r2);
+				*(u_int*)&prim->r3 = BoostNightWallLight(plotContext.colour, *(u_int*)&prim->r3);
+			}
+
 			setPolyGT4(prim);
 
 			* (ushort*)&prim->u0 = (*VSP)[index][0].uv.val;
@@ -605,6 +634,13 @@ void SubdivNxM(char *polys, int n, int m, int ofse)
 	copyVector(&subdivVerts[0][3], &verts[pft4->v2]);
 	subdivVerts[0][3].uv.val = *(ushort*)&pft4->uv2;
 
+	const u_int oldColour = plotContext.colour;
+
+	tileTexIsDark = darkTexColour && IsDarkTexture(pft4->texture_set, pft4->texture_id);
+
+	if (tileTexIsDark)
+		plotContext.colour = darkTexColour;
+
 	plotContext.ot += ofse;
 
 	makeMesh((MVERTEX(*)[5][5])subdivVerts, m, n);
@@ -615,6 +651,8 @@ void SubdivNxM(char *polys, int n, int m, int ofse)
 #endif
 
 	plotContext.ot -= ofse;
+	plotContext.colour = oldColour;
+	tileTexIsDark = 0;
 }
 
 // [D] [T]
