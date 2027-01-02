@@ -1576,6 +1576,50 @@ void CheckForPause(void)
 
 int gMultiStep = 0;
 
+#ifndef PSX
+
+#define SPEEDUP_STEPS_PER_SECOND	300		// 10 times the normal speed
+#define SPEEDUP_MAX_STEPS			9		// in one picture
+
+// [A] Number of game steps for this picture while the speed up key (backspace) is held, 1 if it's not.
+// With one step per picture the speed was only as high as the frame rate, so a heavy view was slow.
+// Always an odd number: the two screen buffers take turns by the lowest bit of FrameCnt
+static int GetSpeedUpSteps(void)
+{
+	extern int g_skipSwapInterval;	// PsyX: set while the key is held
+
+	static Uint32 lastTime = 0;
+	static float stepsDue = 0.0f;
+
+	const Uint32 time = SDL_GetTicks();
+	const Uint32 elapsed = time - lastTime;
+	lastTime = time;
+
+	// not in the replay editor, it has its own fast forward.
+	// The start of the level and the fade to game over wait for an exact step
+	if (!g_skipSwapInterval || pauseflag || gDieWithFade || FrameCnt <= 5 || (NoPlayerControl && !AttractMode))
+	{
+		stepsDue = 0.0f;
+		return 1;
+	}
+
+	stepsDue = fminf(stepsDue + elapsed * (SPEEDUP_STEPS_PER_SECOND / 1000.0f), (float)SPEEDUP_MAX_STEPS);
+
+	int steps = (int)stepsDue;
+
+	if ((steps & 1) == 0)
+		steps--;
+
+	if (steps < 1)
+		steps = 1;
+
+	stepsDue = fmaxf(stepsDue - steps, 0.0f);
+
+	return steps;
+}
+
+#endif // PSX
+
 // [D] [T]
 void State_GameLoop(void* param)
 {
@@ -1624,9 +1668,33 @@ void State_GameLoop(void* param)
 		StepGame();
 	}
 #else
+	const int speedUpSteps = GetSpeedUpSteps();
+
 	cnt = FastForward ? 7 : 1;
-	while (--cnt >= 0)
-		StepGame();
+
+	if (speedUpSteps > cnt)
+	{
+		const int oldFastForward = FastForward;
+
+		// makes the level loading keep up
+		FastForward = 1;
+
+		for (cnt = 1; cnt <= speedUpSteps; cnt++)
+		{
+			StepGame();
+
+			// don't run past these; stop after an odd number of steps
+			if ((cnt & 1) && (WantPause || pauseflag || gDieWithFade || game_over))
+				break;
+		}
+
+		FastForward = oldFastForward;
+	}
+	else
+	{
+		while (--cnt >= 0)
+			StepGame();
+	}
 #endif
 
 	_CutRec_Draw();
