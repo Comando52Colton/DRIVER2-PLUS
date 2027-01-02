@@ -1385,10 +1385,12 @@ void ProcessPalletLump(char *lump_ptr, int lump_size)
 int gCarShine = 1;
 
 #ifndef PSX
-#define CAR_SHINE_STRENGTH	25		// Driver 1 value (undamaged car, out of 255)
+#define CAR_SHINE_STRENGTH	25		// undamaged car, out of 255 (Driver 1 has 50)
+#define CAR_SHINE_MAX_DAMAGE	3200	// no shine left from here, as in Driver 1. Doesn't depend on the strength
 #define CAR_SHINE_FADE_NEAR	5500	// full strength up to this view depth
 #define CAR_SHINE_FADE_FAR	10000	// invisible from here
 #define CAR_SHINE_MAX_POLYS	400
+#define CAR_SHINE_PRIM_RESERVE	0x4000	// left in the primitive buffer for the wheels, lights and other cars
 
 // the texture is stored tiled 2x2 and addressed as 256x256, so one repeat of
 // it is 128 units and UVs can run past the edge to wrap
@@ -1490,18 +1492,25 @@ static void PlotCarShine(CAR_MODEL* car, CAR_DATA* cp, int depth, int detail)
 			damage = cp->ap.damage[i];
 	}
 
-	level = CAR_SHINE_STRENGTH - (damage >> 6);
+	if (damage >= CAR_SHINE_MAX_DAMAGE)
+		return;
+
+	// in 1/256 so that a low strength still fades smoothly
+	level = CAR_SHINE_STRENGTH * 256 * (CAR_SHINE_MAX_DAMAGE - damage) / CAR_SHINE_MAX_DAMAGE;
 
 	if (depth > CAR_SHINE_FADE_NEAR)
 		level = level * (CAR_SHINE_FADE_FAR - depth) / (CAR_SHINE_FADE_FAR - CAR_SHINE_FADE_NEAR);
 
-	colour = level / 2;		// 128 is full brightness here
+	colour = (level / 2 + 128) >> 8;		// 128 is full brightness here
 
 	if (colour <= 0)
 		return;
 
-	// leave the effect out if the primitive buffer is getting full
-	if (current->primtab + PRIMTAB_SIZE - current->primptr < 0x10000)
+	numTris = MIN(car->numGT3, CAR_SHINE_MAX_POLYS);
+
+	// leave the effect out if the primitive buffer has no room for it
+	if (current->primtab + PRIMTAB_SIZE - current->primptr <
+		(int)(numTris * sizeof(POLY_GT3) + sizeof(DR_PSYX_TEX) * 2) + CAR_SHINE_PRIM_RESERVE)
 		return;
 
 	model = detail ? gCarCleanModelPtr[cp->ap.model] : gCarLowModelPtr[cp->ap.model];
@@ -1516,7 +1525,6 @@ static void PlotCarShine(CAR_MODEL* car, CAR_DATA* cp, int depth, int detail)
 	nearest = OTSIZE;
 
 	src = car->pGT3;
-	numTris = MIN(car->numGT3, CAR_SHINE_MAX_POLYS);
 
 	for (i = 0; i < numTris; i++, src++)
 	{
