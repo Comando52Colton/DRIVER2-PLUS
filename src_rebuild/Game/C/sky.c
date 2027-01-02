@@ -468,72 +468,13 @@ RECT16 sun_source = {
 		10
 };
 
-#ifndef PSX
-// PsyCross reads the screen back a few frames late, so the sun in that image is
-// where it was then, not where it is now. Check recent positions as well.
-#define SUN_HISTORY 8
-
-static DVECTOR sunHistory[SUN_HISTORY];
-static int sunHistoryCount = 0;
-static int sunHistoryNext = 0;
-
-static void RememberSunPosition(int x, int y)
-{
-	sunHistory[sunHistoryNext].vx = x;
-	sunHistory[sunHistoryNext].vy = y;
-
-	sunHistoryNext = (sunHistoryNext + 1) % SUN_HISTORY;
-
-	if (sunHistoryCount < SUN_HISTORY)
-		sunHistoryCount++;
-}
-
-static int SampleSunHistory(void)
-{
-	ushort pixels[16 * 10];
-	int best = 0;
-
-	for (int i = 0; i < sunHistoryCount; i++)
-	{
-		// the image may be in either screen buffer
-		for (int b = 0; b < 2; b++)
-		{
-			RECT16 rect;
-			rect.x = sunHistory[i].vx;
-			rect.y = sunHistory[i].vy + (b ? last : current)->disp.disp.y;
-			rect.w = 16;
-			rect.h = 10;
-
-			StoreImage(&rect, (u_long*)pixels);
-
-			int count = 0;
-
-			for (int y = 0; y < 10; y++)
-			{
-				for (int x = 0; x < 12; x++)
-				{
-					ushort p = pixels[y * 16 + x];
-
-					if (p == 0xFFFF || p == 0x7fff)
-						count++;
-				}
-			}
-
-			if (count > best)
-				best = count;
-		}
-	}
-
-	return best;
-}
-#endif // PSX
-
 // [D] [T]
 void DrawLensFlare(void)
 {
 	static char last_attempt_failed; // offset 0x0
 	static ushort buffer[16*10];
 
+	// limits of the sun sample on the screen: left, top, right, bottom
 	RECT16 viewp = { -1,-1,321,257 };
 
 	int flarez;
@@ -577,7 +518,6 @@ void DrawLensFlare(void)
 	col.b = col.r;
 
 	// get the sun brightness from framebuffer copy
-#ifdef PSX
 	if (gTimeOfDay != TIME_NIGHT && last_attempt_failed == 0)
 	{
 		pwBuffer = buffer;
@@ -603,10 +543,6 @@ void DrawLensFlare(void)
 		}
 		while (bufferY < 10);
 	}
-#else
-	if (gTimeOfDay != TIME_NIGHT)
-		flare_col = SampleSunHistory();
-#endif
 
 	gte_SetRotMatrix(&inv_camera_matrix);
 	gte_SetTransVector(&dummy);
@@ -709,49 +645,44 @@ void DrawLensFlare(void)
 			}
 		}
 
-#if USE_PGXP
-		// remap
-		PsyX_GetPSXWidescreenMappedViewport(&viewp);
-		sun_pers_conv_position.vx = RemapVal(sun_pers_conv_position.vx, float(viewp.x), float(viewp.w), 0.0f, 320.0f);
+#ifndef PSX
+		// [A] below the NTSC screen there is nothing to sample
+		viewp.h = SCREEN_H + 1;
 #endif
-		
+
+#if USE_PGXP
+		// [A] widescreen shows more at the sides; emuViewport.w is the right edge
+		RECT16 emuViewport;
+		PsyX_GetPSXWidescreenMappedViewport(&emuViewport);
+
+		// screen position adjustment does not move the picture
+		viewp.x = emuViewport.x - last->disp.screen.x - 1;
+		viewp.w = emuViewport.w - last->disp.screen.x + 1;
+#endif
+
 		sun_pers_conv_position.vx = sun_pers_conv_position.vx - 8;
 		sun_pers_conv_position.vy = sun_pers_conv_position.vy - 4;
 		
 		// store framebuffer image of sun separately in VRAM
-		if (sun_pers_conv_position.vx > -1 &&
-			sun_pers_conv_position.vy > -1 &&
-			sun_pers_conv_position.vx + 16 < 321 &&
-			sun_pers_conv_position.vy + 10 < 257)
+		if (sun_pers_conv_position.vx > viewp.x &&
+			sun_pers_conv_position.vy > viewp.y &&
+			sun_pers_conv_position.vx + 16 < viewp.w &&
+			sun_pers_conv_position.vy + 10 < viewp.h)
 		{
 			last_attempt_failed = 0;
 
-#ifndef PSX
-			RememberSunPosition(sun_pers_conv_position.vx, sun_pers_conv_position.vy);
-#endif
-
 			source.x = sun_pers_conv_position.vx;
-			source.y = sun_pers_conv_position.vy + last->disp.disp.y;
+			source.y = (short)sun_pers_conv_position.vy + last->disp.disp.y;
 
-#if 1//def PSX
 			sample_sun = (DR_MOVE*)current->primptr;
 			SetDrawMove(sample_sun, &source, 1008, 456);
 
 			addPrim(current->ot + 0x20, sample_sun);
 			current->primptr += sizeof(DR_MOVE);
-#else
-			// to avoid delays and uploads to GPU we're simply going to directly request from screen VRAM area
-			sun_source = source;
-#endif
 		}
 		else
 		{
 			last_attempt_failed = 1;
-
-#ifndef PSX
-			// off screen: forget old positions so the flare doesn't linger
-			sunHistoryCount = 0;
-#endif
 		}
 	}
 }
