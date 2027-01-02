@@ -1385,9 +1385,9 @@ void ProcessPalletLump(char *lump_ptr, int lump_size)
 int gCarShine = 1;
 
 #ifndef PSX
-#define CAR_SHINE_STRENGTH	50		// Driver 1 value (undamaged car, out of 255)
-#define CAR_SHINE_FADE_NEAR	2500	// full strength up to this view depth
-#define CAR_SHINE_FADE_FAR	7500	// invisible from here
+#define CAR_SHINE_STRENGTH	25		// Driver 1 value (undamaged car, out of 255)
+#define CAR_SHINE_FADE_NEAR	5500	// full strength up to this view depth
+#define CAR_SHINE_FADE_FAR	10000	// invisible from here
 #define CAR_SHINE_MAX_POLYS	400
 
 // the texture is stored tiled 2x2 and addressed as 256x256, so one repeat of

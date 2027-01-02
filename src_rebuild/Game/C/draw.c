@@ -1280,7 +1280,7 @@ int DrawAllBuildings(CELL_OBJECT** objects, int num_buildings)
 		else
 			PlotBuildingModel(model, cop->yang, &plotContext);
 
-		drawlimit = (int)(current->primptr - current->primtab);
+		drawlimit = (int)(plotContext.primptr - current->primtab);	// [A] current->primptr only moves after the loop
 
 		if (PRIMTAB_SIZE - drawlimit < 60000)
 			break;

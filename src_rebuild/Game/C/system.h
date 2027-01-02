@@ -140,7 +140,7 @@ extern DRAW_MODE draw_mode_ntsc;
 #endif
 
 #if USE_EXTENDED_PRIM_POINTERS
-#	define PRIMTAB_SIZE 0x50000
+#	define PRIMTAB_SIZE 0x70000		// [A] not much larger: PsyCross takes up to 65536 vertices, about 0x80000 of this
 #else
 #	define PRIMTAB_SIZE 0x1e000
 #endif
