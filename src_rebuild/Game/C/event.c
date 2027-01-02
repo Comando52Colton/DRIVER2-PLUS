@@ -4309,6 +4309,16 @@ void SetSpecialCamera(SpecialCamera type, int change)
 			}
 		}
 
+		// [A] don't keep the tilt and zoom of the player's camera, it could be a tripod or hood view
+		if (gCurrentMissionNumber == 30 || gCurrentMissionNumber == 35)
+		{
+			camera_angle.vx = 25;
+			camera_angle.vz = 0;
+
+			scr_z = gCameraDefaultScrZ;
+			SetGeomScreen(scr_z);
+		}
+
 		if (boat == NULL)
 		{
 			camera_position.vx = hackCamera[0];
@@ -4459,11 +4469,18 @@ int DetonatorTimer(void)
 						detonator.timer = 200;
 						SetSpecialCamera(SPECIAL_CAMERA_SET, 0);
 						events.cameraEvent = (EVENT*)0x1;
-
-						rememberCameraAngle = camera_angle;
+					}
+					else if (detonator.timer == 140)
+					{
+						// [A] the shake is over, hold the camera straight again
+						camera_angle = rememberCameraAngle;
 					}
 					else if (detonator.timer == 160)
 					{
+						// [A] the shake starts after this. SetSpecialCamera only moves the camera on the next step,
+						// so this was remembered too early and the shake turned it back to where the player looked
+						rememberCameraAngle = camera_angle;
+
 						{
 							AddExplosion(firstMissionEvent[NUM_YARD_BARRIERS + 1].position, HEY_MOMMA);
 						}
@@ -4531,11 +4548,17 @@ int DetonatorTimer(void)
 						detonator.timer = 200;
 						SetSpecialCamera(SPECIAL_CAMERA_SET, 0);
 						events.cameraEvent = (EVENT*)0x1;
-
-						rememberCameraAngle = camera_angle;
+					}
+					else if (detonator.timer == 140)
+					{
+						// [A] the shake is over, hold the camera straight again
+						camera_angle = rememberCameraAngle;
 					}
 					else if (detonator.timer == 160)
 					{
+						// [A] the shake starts after this. SetSpecialCamera only moves the camera on the next step,
+						// so this was remembered too early and the shake turned it back to where the player looked
+						rememberCameraAngle = camera_angle;
 
 						if (GameLevel == 3)
 						{
